@@ -1,0 +1,49 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+secrets/
+client_secret*.json
+
+# Prioritized: ignore all project & output media/artifacts (keep folder placeholders)
+projects/*
+!projects/.gitignore
+outputs/*
+!outputs/.gitignore
+
+# Compiled binaries & logs
+studio.exe
+*.exe
+*.log
+
+# Dependencies & build artifacts
+**/node_modules/
+studio/web/dist/
+studio/synth/.venv/
+studio/synth/bin/
+studio/synth/sounds/
+studio/synth/jobs/
+studio/synth/models/
+studio/synth/cache/
+studio/synth/backend/__pycache__/
+studio/synth/_setup_tmp/
+studio/remote/__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# Browser automation profiles
+**/rod_stock_profile/
+**/rod_studio_profile/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+
+# Images & brand artwork
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.bmp
+*.ico

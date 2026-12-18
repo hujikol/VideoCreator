@@ -1,0 +1,14 @@
+# Local dependencies & build artifacts
+web/node_modules/
+web/dist/
+synth/.venv/
+synth/bin/
+synth/sounds/
+synth/jobs/
+synth/models/
+synth/cache/
+synth/backend/__pycache__/
+synth/_setup_tmp/
+remote/__pycache__/
+internal/pipeline/rod_stock_profile/
+*.log

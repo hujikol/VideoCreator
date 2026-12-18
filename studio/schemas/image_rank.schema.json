@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rankings"],
+  "properties": {
+    "rankings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["candidate_id", "score", "has_person_or_face", "reason", "suggested_headline", "suggested_subtitle"],
+        "properties": {
+          "candidate_id": { "type": "string" },
+          "score": { "type": "number" },
+          "has_person_or_face": { "type": "boolean" },
+          "reason": { "type": "string" },
+          "suggested_headline": { "type": "string" },
+          "suggested_subtitle": { "type": "string" }
+        }
+      }
+    }
+  }
+}

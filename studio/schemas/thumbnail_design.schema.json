@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["design_rationale", "html"],
+  "properties": {
+    "design_rationale": {
+      "type": "string",
+      "description": "Concise explanation of visual composition choices: where text sits relative to subject, palette, typography, and mood."
+    },
+    "recommended_headline": {
+      "type": "string",
+      "description": "Refined 2-5 word headline matching the composition if improved from the input headline."
+    },
+    "html": {
+      "type": "string",
+      "description": "Complete, self-contained HTML5 document sizing exactly 1280x720 with margin:0 and overflow:hidden, embedding the artwork via {{ARTWORK_DATA_URI}}."
+    }
+  }
+}

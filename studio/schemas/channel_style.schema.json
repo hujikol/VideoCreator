@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "channel_name",
+    "title_patterns",
+    "description_structure",
+    "common_tags",
+    "hashtag_style",
+    "thumbnail_layout",
+    "thumbnail_creative_prompt",
+    "seo_skill_prompt",
+    "tag_strategy",
+    "in_video_image_style",
+    "recommended_image_queries"
+  ],
+  "properties": {
+    "channel_name": { "type": "string" },
+    "title_patterns": { "type": "string" },
+    "description_structure": { "type": "string" },
+    "common_tags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "hashtag_style": { "type": "string" },
+    "thumbnail_layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["position", "accent_hex", "style_notes"],
+      "properties": {
+        "position": {
+          "type": "string",
+          "enum": ["bottom_left", "center", "top_left", "clean_minimal"]
+        },
+        "accent_hex": { "type": "string" },
+        "style_notes": { "type": "string" }
+      }
+    },
+    "thumbnail_creative_prompt": { "type": "string" },
+    "seo_skill_prompt": { "type": "string" },
+    "tag_strategy": { "type": "string" },
+    "in_video_image_style": { "type": "string" },
+    "recommended_image_queries": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 6,
+      "items": { "type": "string" }
+    }
+  }
+}

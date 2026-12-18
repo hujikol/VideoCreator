@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["recommended_headline", "canvas", "text_layers", "rules"],
+  "properties": {
+    "recommended_headline": {
+      "type": "string",
+      "description": "Concise 2-5 word headline matching the composition."
+    },
+    "recommended_subtitle": {
+      "type": "string",
+      "description": "Concise secondary thumbnail text / subtitle aligned with the active SEO and Thumbnail presets (or empty string if single-line / textless)."
+    },
+    "canvas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["focal_subject", "lighting_and_shading", "color_palette"],
+      "properties": {
+        "focal_subject": {
+          "type": "string",
+          "description": "Concise 1-line summary of where the main subject sits on 1280x720 and which zone is open negative space."
+        },
+        "lighting_and_shading": {
+          "type": "string",
+          "description": "Concise 1-line contrast scrim, film grain, or vignette treatment (no heavy black bars)."
+        },
+        "color_palette": {
+          "type": "string",
+          "description": "Concise 1-line primary ink, muted secondary ink, and accent hex colors sampled from photo highlights."
+        }
+      }
+    },
+    "text_layers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "text", "position", "font", "color", "effects"],
+        "properties": {
+          "role": {
+            "type": "string",
+            "description": "Short uppercase layer name, e.g. MAIN HEADLINE, SUBTITLE, BRAND LABEL, TRACKLIST FOOTER."
+          },
+          "text": {
+            "type": "string",
+            "description": "Exact text string rendered on the thumbnail (or NONE to omit)."
+          },
+          "position": {
+            "type": "string",
+            "description": "Concise 1-line 1280x720 placement and alignment (e.g. Bottom-center (y:650px), centered)."
+          },
+          "font": {
+            "type": "string",
+            "description": "Concise font family, size in px, weight, casing, and tracking (e.g. Cormorant Garamond, 32px, regular, lowercase, +0.05em)."
+          },
+          "color": {
+            "type": "string",
+            "description": "Exact hex color and opacity (e.g. #F5F0E6, 100%)."
+          },
+          "effects": {
+            "type": "string",
+            "description": "Concise drop shadow, glow, scrim, or None (e.g. Drop shadow 0 2px 6px rgba(5,4,6,0.75))."
+          },
+          "style": {
+            "type": "string",
+            "description": "Optional legacy combined style summary."
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": { "type": "string" }
+    },
+    "prompt": {
+      "type": "string",
+      "description": "Optional fallback summary prompt."
+    }
+  }
+}

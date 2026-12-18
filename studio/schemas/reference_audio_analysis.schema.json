@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formatted_prompt", "median_bpm", "dominant_key", "timesignature", "samples", "mood_profile"],
+  "properties": {
+    "formatted_prompt": {
+      "type": "string",
+      "description": "Concise MusicCoCa style prompt (120-280 chars): concrete instruments, playing style, room/mic acoustics, tempo feel, energy — zero vocals or bracket tags."
+    },
+    "median_bpm": { "type": "integer" },
+    "dominant_key": { "type": "string" },
+    "timesignature": { "type": "string" },
+    "samples": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["window_label", "caption", "bpm", "keyscale", "timesignature"],
+        "properties": {
+          "window_label": { "type": "string" },
+          "caption": { "type": "string" },
+          "bpm": { "type": "integer" },
+          "keyscale": { "type": "string" },
+          "timesignature": { "type": "string" }
+        }
+      }
+    },
+    "mood_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["main_mood", "genre_core", "instrumentation", "mix_texture", "energy_level", "time_of_day", "visual_vibe", "color_palette", "forbidden_drifts"],
+      "properties": {
+        "main_mood": { "type": "string" },
+        "genre_core": { "type": "string" },
+        "instrumentation": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "mix_texture": { "type": "string" },
+        "energy_level": { "type": "string" },
+        "tempo_bpm": { "type": "integer" },
+        "key_family": { "type": "string" },
+        "time_of_day": { "type": "string" },
+        "visual_vibe": { "type": "string" },
+        "color_palette": { "type": "string" },
+        "forbidden_drifts": { "type": "string" }
+      }
+    }
+  }
+}

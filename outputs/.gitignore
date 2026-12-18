@@ -1,0 +1,3 @@
+# Ignore all rendered outputs, masters, thumbnails, and cache
+*
+!.gitignore

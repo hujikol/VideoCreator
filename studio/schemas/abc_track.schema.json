@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "abc",
+    "mastering_preset",
+    "detected_bpm",
+    "detected_key",
+    "mood_summary",
+    "instruments",
+    "notes"
+  ],
+  "properties": {
+    "title": { "type": "string" },
+    "abc": { "type": "string" },
+    "mastering_preset": {
+      "type": "string",
+      "enum": ["jazz_club", "cinematic_hall", "intimate_room", "lofi_tape", "dry"]
+    },
+    "detected_bpm": { "type": "integer" },
+    "detected_key": { "type": "string" },
+    "mood_summary": { "type": "string" },
+    "instruments": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "notes": { "type": "string" }
+  }
+}

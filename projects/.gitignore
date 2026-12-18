@@ -1,0 +1,3 @@
+# Ignore all project media and generated tracks
+*
+!.gitignore

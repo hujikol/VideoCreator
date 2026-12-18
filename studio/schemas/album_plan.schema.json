@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["album_title", "genre_summary", "cleaned_base_caption", "tracks"],
+  "properties": {
+    "album_title": { "type": "string" },
+    "genre_summary": { "type": "string" },
+    "cleaned_base_caption": { "type": "string" },
+    "mood_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["main_mood", "genre_core", "instrumentation", "mix_texture", "energy_level", "time_of_day", "visual_vibe", "color_palette", "forbidden_drifts"],
+      "properties": {
+        "main_mood": { "type": "string" },
+        "genre_core": { "type": "string" },
+        "instrumentation": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "mix_texture": { "type": "string" },
+        "energy_level": { "type": "string" },
+        "tempo_bpm": { "type": "integer" },
+        "key_family": { "type": "string" },
+        "time_of_day": { "type": "string" },
+        "visual_vibe": { "type": "string" },
+        "color_palette": { "type": "string" },
+        "forbidden_drifts": { "type": "string" }
+      }
+    },
+    "tracks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "caption", "bpm", "keyscale", "timesignature", "duration_sec", "mood_note", "segments"],
+        "properties": {
+          "title": { "type": "string" },
+          "caption": { "type": "string" },
+          "bpm": { "type": "integer" },
+          "keyscale": { "type": "string" },
+          "timesignature": { "type": "string" },
+          "duration_sec": { "type": "number" },
+          "mood_note": { "type": "string" },
+          "segments": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "style", "duration_sec"],
+              "properties": {
+                "label": { "type": "string" },
+                "style": { "type": "string" },
+                "duration_sec": { "type": "number" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

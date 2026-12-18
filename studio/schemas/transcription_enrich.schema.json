@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "mood_summary",
+    "mastering_preset",
+    "voice_assignments",
+    "section_labels",
+    "notes"
+  ],
+  "properties": {
+    "title": { "type": "string" },
+    "mood_summary": { "type": "string" },
+    "mastering_preset": {
+      "type": "string",
+      "enum": ["jazz_club", "cinematic_hall", "intimate_room", "lofi_tape", "dry"]
+    },
+    "voice_assignments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["track_id", "name", "sound_id", "gain_db", "pan"],
+        "properties": {
+          "track_id": { "type": "integer" },
+          "name": { "type": "string" },
+          "sound_id": { "type": "string" },
+          "gain_db": { "type": "number" },
+          "pan": { "type": "number" }
+        }
+      }
+    },
+    "section_labels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["bar", "label"],
+        "properties": {
+          "bar": { "type": "integer" },
+          "label": { "type": "string" }
+        }
+      }
+    },
+    "notes": { "type": "string" }
+  }
+}

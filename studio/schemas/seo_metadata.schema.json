@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title_options",
+    "hook_paragraph",
+    "tags",
+    "hashtags",
+    "related_video_ids",
+    "pinned_comment",
+    "thumbnail_headline",
+    "thumbnail_subtitle"
+  ],
+  "properties": {
+    "title_options": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 7,
+      "items": { "type": "string" }
+    },
+    "hook_paragraph": { "type": "string" },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "hashtags": {
+      "type": "array",
+      "maxItems": 3,
+      "items": { "type": "string" }
+    },
+    "related_video_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "pinned_comment": { "type": "string" },
+    "thumbnail_headline": { "type": "string" },
+    "thumbnail_subtitle": { "type": "string" }
+  }
+}
