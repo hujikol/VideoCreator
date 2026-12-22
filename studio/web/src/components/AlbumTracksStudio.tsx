@@ -1,7 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import * as stylex from '@stylexjs/stylex';
-import { Button } from '@astryxdesign/core/Button';
-import { Badge } from '@astryxdesign/core/Badge';
 import {
   Calendar,
   Clock,
@@ -27,7 +24,7 @@ import {
   nextScheduleTimeRange,
   SCHEDULE_TIME_RANGE_OPTIONS,
 } from './ChannelSchedulePanel';
-import { layoutStyles } from '../styles/layout.stylex';
+import { Badge, Button } from './ui';
 import type { ChannelScheduleOverview, ProjectState, ScheduleTimeRange, Track } from '../types';
 
 export interface TrackDraftOverride {
@@ -48,13 +45,10 @@ function matchChildTrack(
   children: ProjectState[],
   overrides: Record<string, ProjectState>,
 ): ProjectState | null {
-  if (overrides[tr.filename]) {
-    return overrides[tr.filename];
-  }
+  if (overrides[tr.filename]) return overrides[tr.filename];
   const trBase = tr.filename.toLowerCase();
   const trPath = (tr.path || '').toLowerCase();
   const trTitle = (tr.clean_title || '').trim().toLowerCase();
-
   for (const c of children) {
     const src = (c.source_track_path || '').toLowerCase();
     if (trPath && src === trPath) return c;
@@ -146,7 +140,6 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
   const trackTitleSeedRef = useRef<Record<string, number>>({});
   const trackSeenTitlesRef = useRef<Record<string, string[]>>({});
 
-  // Sync clean (non-dirty) fields from backend child tracks when album or childTracks refresh.
   useEffect(() => {
     setDrafts((prev) => {
       let changed = false;
@@ -177,7 +170,6 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
     });
   }, [album.slug, album.tracks, childTracks, localChildOverrides]);
 
-  // Drop local overrides once parent projects list catches up with newer updated_at.
   useEffect(() => {
     setLocalChildOverrides((prev) => {
       const keys = Object.keys(prev);
@@ -207,10 +199,7 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
         description: '',
         dirty: false,
       };
-      return {
-        ...prev,
-        [filename]: { ...cur, ...patch, dirty: true },
-      };
+      return { ...prev, [filename]: { ...cur, ...patch, dirty: true } };
     });
   };
 
@@ -231,9 +220,7 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
 
   const ensureChildTrack = async (tr: Track): Promise<ProjectState> => {
     const existing = matchChildTrack(tr, childTracks, localChildOverrides);
-    if (existing) {
-      return existing;
-    }
+    if (existing) return existing;
     const draft = drafts[tr.filename];
     const res = await api.batchSingleTracks(album.slug, {
       action: 'ensure',
@@ -277,27 +264,22 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
       if (d.thumbPrompt.trim()) item.thumbnail_prompt = d.thumbPrompt.trim();
       if (d.title.trim()) item.title = d.title.trim();
       if (d.description.trim()) item.description = d.description.trim();
-      if (item.thumbnail_prompt || item.title || item.description) {
-        out[tr.filename] = item;
-      }
+      if (item.thumbnail_prompt || item.title || item.description) out[tr.filename] = item;
     }
     return out;
   };
 
   return (
-    <div
-      {...stylex.props(layoutStyles.mutedBox)}
-      style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
-    >
-      <div {...stylex.props(layoutStyles.rowBetween)}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ListMusic size={15} />
-          <strong>
-            Individual Tracks under &ldquo;{album.name}&rdquo; (1-Track Videos · True 1x Length)
+          <strong className="text-xs font-bold">
+            Individual Tracks under &ldquo;{album.name}&rdquo; (1x Length)
           </strong>
           <Badge variant="neutral" label={`outputs/${album.slug}/tracks/`} />
         </div>
-        <div {...stylex.props(layoutStyles.rowWrap)}>
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             variant="ghost"
             size="sm"
@@ -314,13 +296,13 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
         </div>
       </div>
 
-      <div {...stylex.props(layoutStyles.grid2)}>
-        <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
-          <legend style={{ padding: 0, fontWeight: 600, fontSize: '12.5px', marginBottom: '6px' }}>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <fieldset className="rounded-lg border border-border bg-surface-2 p-3">
+          <legend className="px-1 text-xs font-semibold text-ink">
             Thumbnail Strategy Across Selected Tracks
           </legend>
-          <div {...stylex.props(layoutStyles.rowWrap)} style={{ gap: '14px' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px' }}>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <label className="inline-flex cursor-pointer items-center gap-1.5">
               <input
                 id="album-single-thumb-individual"
                 type="radio"
@@ -329,11 +311,9 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                 checked={singleThumbMode === 'individual'}
                 onChange={() => onChangeSingleThumbMode('individual')}
               />
-              <label htmlFor="album-single-thumb-individual" style={{ cursor: 'pointer' }}>
-                Individual Artwork &amp; Prompt per Track
-              </label>
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px' }}>
+              <span>Individual Artwork &amp; Prompt per Track</span>
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-1.5">
               <input
                 id="album-single-thumb-shared"
                 type="radio"
@@ -342,90 +322,74 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                 checked={singleThumbMode === 'shared'}
                 onChange={() => onChangeSingleThumbMode('shared')}
               />
-              <label htmlFor="album-single-thumb-shared" style={{ cursor: 'pointer' }}>
-                Share 1 Thumbnail ({thumbApproved ? 'reusing Album cover' : 'generates on Track #1'})
-              </label>
-            </span>
+              <span>
+                Share 1 Thumbnail ({thumbApproved ? 'reusing Album cover' : 'from Track #1'})
+              </span>
+            </label>
           </div>
         </fieldset>
 
-        <div
-          style={{
-            padding: '8px 10px',
-            borderRadius: '6px',
-            backgroundColor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-          }}
-        >
-          <div {...stylex.props(layoutStyles.rowBetween)} style={{ flexWrap: 'wrap', gap: '8px' }}>
-            <div {...stylex.props(layoutStyles.rowWrap)}>
-              <Clock size={13} />
-              <label htmlFor="album-single-stagger" style={{ fontSize: '12px', fontWeight: 600 }}>
-                UTC Stagger:
-              </label>
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-2 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Clock size={13} className="text-ink-muted" />
+            <label htmlFor="album-single-stagger" className="text-xs font-semibold">
+              UTC Stagger:
+            </label>
+            <select
+              id="album-single-stagger"
+              value={suggestIntervalHours}
+              onChange={(e) => onChangeSuggestIntervalHours(Number(e.target.value))}
+              className="!w-32"
+            >
+              <option value={12}>Every 12h</option>
+              <option value={24}>Every 24h</option>
+              <option value={48}>Every 48h</option>
+              <option value={72}>Every 72h</option>
+            </select>
+            {onChangeScheduleTimeRange && (
               <select
-                id="album-single-stagger"
-                value={suggestIntervalHours}
-                onChange={(e) => onChangeSuggestIntervalHours(Number(e.target.value))}
-                style={{ width: '130px' }}
+                aria-label="Track Time Range"
+                value={scheduleTimeRange}
+                onChange={(e) => onChangeScheduleTimeRange(e.target.value as ScheduleTimeRange)}
+                className="!w-44 text-xs"
               >
-                <option value={12}>Every 12 hours</option>
-                <option value={24}>Every 24 hours</option>
-                <option value={48}>Every 48 hours</option>
-                <option value={72}>Every 72 hours</option>
+                {SCHEDULE_TIME_RANGE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
-              {onChangeScheduleTimeRange && (
-                <select
-                  aria-label="Track Time Range"
-                  value={scheduleTimeRange}
-                  onChange={(e) => {
-                    const nextRange = e.target.value as ScheduleTimeRange;
-                    onChangeScheduleTimeRange(nextRange);
-                  }}
-                  style={{ width: '180px', fontSize: '12px' }}
-                >
-                  {SCHEDULE_TIME_RANGE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              {onChangeScheduleTimeRange && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  label="Another Range"
-                  icon={<RefreshCw size={12} />}
-                  isDisabled={selectedTrackFiles.length === 0 || batchBusy === 'suggest_album_utc'}
-                  onClick={() => {
-                    const nextRange = nextScheduleTimeRange(scheduleTimeRange);
-                    onChangeScheduleTimeRange(nextRange);
-                    onSuggestTimes(nextRange);
-                  }}
-                />
-              )}
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onChangeScheduleTimeRange && (
               <Button
-                variant="secondary"
+                variant="ghost"
                 size="sm"
-                label="Suggest Upload Times (UTC)"
-                icon={<Clock size={12} />}
-                isLoading={batchBusy === 'suggest_album_utc'}
-                isDisabled={selectedTrackFiles.length === 0}
-                onClick={() => onSuggestTimes()}
+                label="Another Range"
+                icon={<RefreshCw size={12} />}
+                isDisabled={selectedTrackFiles.length === 0 || batchBusy === 'suggest_album_utc'}
+                onClick={() => {
+                  const nextRange = nextScheduleTimeRange(scheduleTimeRange);
+                  onChangeScheduleTimeRange(nextRange);
+                  onSuggestTimes(nextRange);
+                }}
               />
-            </div>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              label="Suggest Upload Times (UTC)"
+              icon={<Clock size={12} />}
+              isLoading={batchBusy === 'suggest_album_utc'}
+              isDisabled={selectedTrackFiles.length === 0}
+              onClick={() => onSuggestTimes()}
+            />
           </div>
         </div>
       </div>
 
-      {/* Render ALL tracks inline with individual image, thumbnail prompt, title & description */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <div className="flex flex-col gap-3">
         {(album.tracks || []).map((tr) => {
           const child = matchChildTrack(tr, childTracks, localChildOverrides);
           const draft = drafts[tr.filename] || {
@@ -435,7 +399,8 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
             dirty: false,
           };
           const checked = selectedTrackFiles.includes(tr.filename);
-          const utcVal = trackScheduleUTC[tr.filename] || toUTCDateTimeInput(child?.publish_config?.schedule_at) || '';
+          const utcVal =
+            trackScheduleUTC[tr.filename] || toUTCDateTimeInput(child?.publish_config?.schedule_at) || '';
           const durMin = Math.floor((tr.duration || 0) / 60);
           const durSec = String(Math.round((tr.duration || 0) % 60)).padStart(2, '0');
           const checkId = `alb-tr-${tr.index}`;
@@ -455,26 +420,18 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
             child?.thumbnail_preset_id || child?.publish_config?.thumbnail_preset_id || thumbnailPresetId;
           const childSeoPreset =
             child?.seo_preset_id || child?.publish_config?.seo_preset_id || seoPresetId;
-          const childSearchMode =
-            child?.publish_config?.artwork_search_mode || artworkSearchMode;
+          const childSearchMode = child?.publish_config?.artwork_search_mode || artworkSearchMode;
           const rowConflicts = utcVal ? findScheduleConflicts(utcVal, channelSchedule) : [];
 
           return (
             <div
               key={tr.filename}
-              style={{
-                padding: '12px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--surface)',
-                border: `1.5px solid ${checked ? 'var(--accent)' : 'var(--border)'}`,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px',
-              }}
+              className={`flex flex-col gap-2.5 rounded-lg bg-surface p-3 ${
+                checked ? 'border-[1.5px] border-accent' : 'border border-border'
+              }`}
             >
-              {/* Track Card Header */}
-              <div {...stylex.props(layoutStyles.rowBetween)}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     id={checkId}
                     type="checkbox"
@@ -487,28 +444,21 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                       )
                     }
                   />
-                  <label htmlFor={checkId} style={{ fontWeight: 700, fontSize: '13.5px', cursor: 'pointer' }}>
+                  <label htmlFor={checkId} className="cursor-pointer text-[13px] font-bold">
                     {tr.index}. {tr.clean_title}
                   </label>
-                  <span {...stylex.props(layoutStyles.smallText)}>
+                  <span className="text-[11.5px] text-ink-muted tabular-nums">
                     {tr.duration > 0 ? `${durMin}:${durSec}` : '—'}
                   </span>
                   <Badge
                     variant={
-                      child?.youtube_url
-                        ? 'success'
-                        : child?.thumbnail_approved
-                          ? 'info'
-                          : 'neutral'
+                      child?.youtube_url ? 'success' : child?.thumbnail_approved ? 'info' : 'neutral'
                     }
                     label={child ? child.status : 'not prepared'}
                   />
-                  {childThumbPreset && (
-                    <Badge variant="neutral" label={`Preset: ${childThumbPreset}`} />
-                  )}
-                  {draft.dirty && <Badge variant="warning" label="Unsaved edits" />}
+                  {childThumbPreset && <Badge variant="neutral" label={`Preset: ${childThumbPreset}`} />}
+                  {draft.dirty && <Badge variant="warning" label="Unsaved" />}
                 </div>
-
                 <Button
                   variant="ghost"
                   size="sm"
@@ -524,65 +474,36 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                 />
               </div>
 
-              {/* Track Card Body: Individual Image (Left) + Individual Prompt, Title & Description (Right) */}
-              <div {...stylex.props(layoutStyles.grid2)}>
-                {/* Left Column: Individual Track Image / Thumbnail */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div {...stylex.props(layoutStyles.rowBetween)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>
-                      Track Image / Thumbnail
-                    </span>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-[260px_minmax(0,1fr)]">
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] font-semibold text-ink-muted">Track Visual</span>
                     <Badge
                       variant={child?.thumbnail_approved ? 'success' : 'neutral'}
                       label={
                         child?.thumbnail_preview
-                          ? 'Dynamic Thumbnail'
+                          ? 'Dynamic Thumb'
                           : selectedCand
-                            ? 'Base Artwork'
-                            : 'No Image Yet'
+                            ? 'Base Art'
+                            : 'None'
                       }
                     />
                   </div>
-
                   {previewSrc ? (
                     <img
                       src={previewSrc}
                       alt={`${tr.clean_title} artwork`}
-                      style={{
-                        width: '100%',
-                        aspectRatio: '16/9',
-                        objectFit: 'cover',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border)',
-                        display: 'block',
-                      }}
+                      className="block aspect-video w-full rounded-md border border-border object-cover"
                     />
                   ) : (
-                    <div
-                      style={{
-                        width: '100%',
-                        aspectRatio: '16/9',
-                        borderRadius: '6px',
-                        border: '1.5px dashed var(--border-strong)',
-                        backgroundColor: 'var(--surface-2)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '4px',
-                        padding: '10px',
-                        textAlign: 'center',
-                        color: 'var(--text-muted)',
-                        fontSize: '12px',
-                      }}
-                    >
+                    <div className="flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border-strong bg-surface-2 p-2 text-center text-[11.5px] text-ink-muted">
                       <ImageIcon size={18} />
-                      <span>Click &ldquo;Fresh Art&rdquo;, &ldquo;Upload Art&rdquo;, or &ldquo;Prepare Track&rdquo;</span>
+                      <span>Use Fresh Art, Upload, or Prepare</span>
                     </div>
                   )}
 
                   {child?.candidates && child.candidates.length > 1 && (
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    <div className="flex flex-wrap gap-1.5">
                       {child.candidates.map((cand) => {
                         const isSel = cand.id === child.selected_image_id;
                         return (
@@ -599,25 +520,14 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                                 setImgBust((prev) => ({ ...prev, [tr.filename]: Date.now() }));
                               })
                             }
-                            style={{
-                              padding: '1px',
-                              borderRadius: '4px',
-                              border: `2px solid ${isSel ? 'var(--accent)' : 'var(--border)'}`,
-                              background: 'transparent',
-                              cursor: 'pointer',
-                              lineHeight: 0,
-                            }}
+                            className={`cursor-pointer rounded p-0.5 leading-none bg-transparent ${
+                              isSel ? 'border-2 border-accent' : 'border border-border'
+                            }`}
                           >
                             <img
                               src={cand.preview_url}
                               alt={cand.reason || 'Candidate'}
-                              style={{
-                                width: '58px',
-                                aspectRatio: '16/9',
-                                objectFit: 'cover',
-                                borderRadius: '3px',
-                                display: 'block',
-                              }}
+                              className="block aspect-video w-14 rounded-sm object-cover"
                             />
                           </button>
                         );
@@ -625,12 +535,12 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                     </div>
                   )}
 
-                  <div {...stylex.props(layoutStyles.rowWrap)}>
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Button
                       variant="secondary"
                       size="sm"
                       label="Fresh Art"
-                      icon={<RefreshCw size={12} />}
+                      icon={<RefreshCw size={11} />}
                       isLoading={busyKey === 'art'}
                       isDisabled={Boolean(busyKey && busyKey !== 'art')}
                       onClick={() =>
@@ -648,26 +558,13 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                         })
                       }
                     />
-                    <label
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        padding: '4px 9px',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border)',
-                        backgroundColor: 'var(--surface-2)',
-                        cursor: 'pointer',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                      }}
-                    >
-                      <Upload size={12} />
-                      <span>{busyKey === 'upload' ? 'Uploading...' : 'Upload Art'}</span>
+                    <label className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-border-strong bg-surface-2 px-2.5 text-xs font-semibold hover:bg-surface-3">
+                      <Upload size={11} />
+                      <span>{busyKey === 'upload' ? 'Uploading...' : 'Upload'}</span>
                       <input
                         type="file"
                         accept="image/*"
-                        style={{ display: 'none' }}
+                        className="sr-only"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
                           e.target.value = '';
@@ -687,7 +584,7 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                       variant="secondary"
                       size="sm"
                       label="Render Thumb"
-                      icon={<Sparkles size={12} />}
+                      icon={<Sparkles size={11} />}
                       isLoading={busyKey === 'thumb'}
                       isDisabled={Boolean(busyKey && busyKey !== 'thumb') || !selectedCand}
                       onClick={() =>
@@ -717,12 +614,11 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                   </div>
                 </div>
 
-                {/* Right Column: Individual Prompt, Title, Description & Schedule */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div {...stylex.props(layoutStyles.field)}>
-                    <div {...stylex.props(layoutStyles.rowBetween)}>
-                      <label htmlFor={`tr-prompt-${tr.index}`} {...stylex.props(layoutStyles.fieldLabel)}>
-                        Thumbnail / Image Art-Direction Prompt
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor={`tr-prompt-${tr.index}`} className="text-[11.5px] font-semibold text-ink-muted">
+                        Thumbnail Art-Direction Prompt
                       </label>
                       <button
                         type="button"
@@ -735,42 +631,29 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                             }),
                           })
                         }
-                        style={{
-                          border: 'none',
-                          background: 'transparent',
-                          color: 'var(--accent)',
-                          cursor: 'pointer',
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          padding: 0,
-                        }}
+                        className="cursor-pointer border-0 bg-transparent p-0 text-[11px] font-semibold text-info hover:underline"
                       >
                         Template
                       </button>
                     </div>
                     <textarea
                       id={`tr-prompt-${tr.index}`}
-                      rows={5}
+                      rows={3}
                       value={draft.thumbPrompt}
                       onChange={(e) => setTrackDraftField(tr.filename, { thumbPrompt: e.target.value })}
-                      style={{
-                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-                        fontSize: '11.5px',
-                        lineHeight: 1.45,
-                        resize: 'vertical',
-                      }}
+                      className="font-mono text-[11.5px] leading-snug"
                       placeholder={
                         defaultThumbPrompt
-                          ? `Inherits preset prompt:\n${defaultThumbPrompt.slice(0, 110)}...`
+                          ? `Inherits preset prompt: ${defaultThumbPrompt.slice(0, 90)}...`
                           : 'Click Template or draft a structured layout prompt...'
                       }
                     />
                   </div>
 
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <div {...stylex.props(layoutStyles.rowBetween)}>
-                      <span {...stylex.props(layoutStyles.fieldLabel)}>YouTube Title</span>
-                      <span {...stylex.props(layoutStyles.smallText)}>
+                  <label className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11.5px] font-semibold text-ink-muted">YouTube Title</span>
+                      <span className="text-[11px] text-ink-muted tabular-nums">
                         {draft.title.length} / {YT_TITLE_MAX}
                       </span>
                     </div>
@@ -782,7 +665,7 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                       placeholder={`${tr.clean_title} (auto-generated on Prepare)`}
                     />
                     {child?.seo?.title_options && child.seo.title_options.length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>
+                      <div className="mt-1 flex flex-wrap gap-1">
                         {child.seo.title_options.map((opt, idx) => {
                           const active = draft.title === opt;
                           return (
@@ -790,22 +673,13 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                               key={`${idx}-${opt}`}
                               type="button"
                               onClick={() => setTrackDraftField(tr.filename, { title: opt })}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '3px 7px',
-                                borderRadius: '5px',
-                                border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                                backgroundColor: active ? 'var(--accent-subtle)' : 'var(--surface-2)',
-                                cursor: 'pointer',
-                                fontSize: '11px',
-                                textAlign: 'left',
-                              }}
+                              className={`inline-flex cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-left text-[11px] ${
+                                active
+                                  ? 'border-accent bg-accent-subtle font-semibold'
+                                  : 'border-border bg-surface-2 hover:bg-surface-3'
+                              }`}
                             >
-                              <span style={{ fontWeight: 700, color: active ? 'var(--accent)' : 'var(--text-muted)' }}>
-                                {idx + 1}
-                              </span>
+                              <span className="font-bold text-ink-muted">{idx + 1}</span>
                               <span>{opt}</span>
                             </button>
                           );
@@ -814,24 +688,26 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                     )}
                   </label>
 
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <div {...stylex.props(layoutStyles.rowBetween)}>
-                      <span {...stylex.props(layoutStyles.fieldLabel)}>YouTube Description</span>
-                      <span {...stylex.props(layoutStyles.smallText)}>
+                  <label className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11.5px] font-semibold text-ink-muted">YouTube Description</span>
+                      <span className="text-[11px] text-ink-muted tabular-nums">
                         {draft.description.length} / {YT_DESC_MAX}
                       </span>
                     </div>
                     <textarea
-                      rows={3}
+                      rows={2}
                       value={draft.description}
                       onChange={(e) => setTrackDraftField(tr.filename, { description: e.target.value })}
-                      placeholder="Track-specific YouTube description (auto-generated on Prepare or edit directly)..."
+                      placeholder="Track-specific YouTube description..."
                     />
                   </label>
 
-                  <div {...stylex.props(layoutStyles.grid2)}>
-                    <label {...stylex.props(layoutStyles.field)}>
-                      <span {...stylex.props(layoutStyles.fieldLabel)}>Schedule Release (UTC)</span>
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <label className="flex flex-1 min-w-[210px] flex-col gap-1">
+                      <span className="text-[11.5px] font-semibold text-ink-muted">
+                        Schedule Release (UTC)
+                      </span>
                       <input
                         type="datetime-local"
                         aria-label={`UTC schedule for ${tr.clean_title}`}
@@ -844,31 +720,24 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                         }
                       />
                       {utcVal && (
-                        <span {...stylex.props(layoutStyles.smallText)}>
+                        <span className="text-[11px] text-ink-muted">
                           Local: {formatLocalFromUTC(utcVal)}
                         </span>
                       )}
                       {rowConflicts.length > 0 && (
-                        <span style={{ fontSize: '11px', color: 'var(--danger, #ef4444)', fontWeight: 600 }}>
+                        <span className="text-[11px] font-semibold text-err">
                           Conflict (&lt;3h):{' '}
                           {rowConflicts.map((c) => `${c.title} (${c.utc_label})`).join(', ')}
                         </span>
                       )}
                     </label>
 
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-end',
-                        gap: '6px',
-                        flexWrap: 'wrap',
-                      }}
-                    >
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Button
                         variant="secondary"
                         size="sm"
-                        label="Prepare Track"
-                        icon={<Sparkles size={12} />}
+                        label="Prepare"
+                        icon={<Sparkles size={11} />}
                         isLoading={busyKey === 'prep'}
                         isDisabled={Boolean(busyKey && busyKey !== 'prep')}
                         onClick={() =>
@@ -902,9 +771,7 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                               ai_disclosure: aiDisclosure,
                               save_to_drive: saveToDrivePub,
                             });
-                            onNotify(
-                              `Started preparing audio, artwork, SEO & thumbnail for "${tr.clean_title}".`,
-                            );
+                            onNotify(`Started preparing draft for "${tr.clean_title}".`);
                           })
                         }
                       />
@@ -912,7 +779,7 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                         variant="ghost"
                         size="sm"
                         label="Regen SEO"
-                        icon={<RefreshCw size={12} />}
+                        icon={<RefreshCw size={11} />}
                         isLoading={busyKey === 'seo'}
                         isDisabled={Boolean(busyKey && busyKey !== 'seo')}
                         onClick={() =>
@@ -968,8 +835,8 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                       <Button
                         variant="primary"
                         size="sm"
-                        label="Save Track"
-                        icon={<Save size={12} />}
+                        label="Save"
+                        icon={<Save size={11} />}
                         isLoading={busyKey === 'save'}
                         isDisabled={Boolean(busyKey && busyKey !== 'save')}
                         onClick={() =>
@@ -1030,7 +897,7 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
                               },
                             }));
                             void onReloadProjects();
-                            onNotify(`Saved title, description & prompt for "${tr.clean_title}".`);
+                            onNotify(`Saved "${tr.clean_title}".`);
                           })
                         }
                       />
@@ -1043,11 +910,10 @@ export const AlbumTracksStudio = React.memo(function AlbumTracksStudio({
         })}
       </div>
 
-      {/* Batch Actions for Selected Tracks */}
-      <div {...stylex.props(layoutStyles.rowWrap)}>
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-2.5">
         <Button
           variant="secondary"
-          label={`Prepare ${selectedTrackFiles.length} Track Draft(s) (Art + SEO)`}
+          label={`Prepare ${selectedTrackFiles.length} Track Draft(s)`}
           icon={<Sparkles size={13} />}
           isLoading={batchBusy === 'album_single_prepare_only' || batchRunning}
           isDisabled={selectedTrackFiles.length === 0}

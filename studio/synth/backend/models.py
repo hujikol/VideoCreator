@@ -9,7 +9,15 @@ class HumanizeConfig(BaseModel):
     chord_roll_ms: float = 16.0
     velocity_scale: float = 0.84
     cc11_swells: bool = False
-    timing_jitter_ms: float = 8.0
+    timing_jitter_ms: float = 3.0
+    swing: float = 0.5            # 0.5 straight .. 0.70 hard swing (8th-note swing within quarter beats)
+    feel_offset_ms: float = 0.0   # +late (laid back) / -early (pushing), constant per track
+    drift_ms: float = 0.0         # amplitude of smoothed random-walk timing drift
+    accent_strength: float = 0.0  # 0..1 metric accent depth
+    phrase_dynamics: bool = False # velocity contour toward phrase peak
+    legato: float = 1.0           # note-length multiplier (>=1.0 means connect monophonic notes)
+    sustain_pedal: bool = False   # CC64 pedaling at chord changes (piano/EP)
+    ghost_notes: bool = False     # automatic soft snare ghost notes on drum offbeats
 
 
 class NoteEvent(BaseModel):
@@ -58,6 +66,7 @@ class JobCreateRequest(BaseModel):
     room_size: Optional[float] = None
     warmth_db: Optional[float] = None
     min_duration_sec: float = 0.0
+    expressive_tempo: bool = True
 
 
 class VoiceOverride(BaseModel):

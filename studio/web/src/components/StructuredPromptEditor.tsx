@@ -1,9 +1,6 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
-import * as stylex from '@stylexjs/stylex';
-import { Button } from '@astryxdesign/core/Button';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Eye, EyeOff, Plus, Sparkles, Trash2 } from 'lucide-react';
-import { layoutStyles } from '../styles/layout.stylex';
+import { Badge, Button, SegmentedControl } from './ui';
 import {
   buildStructuredArtPromptTemplate,
   createDefaultStructuredSpec,
@@ -21,6 +18,9 @@ const DEFAULT_EMPTY_CANVAS: DynamicPromptCanvas = {
   lighting_and_shading: '',
   color_palette: '',
 };
+
+const iconBtnCls =
+  'inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-2 px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface-3';
 
 export const StructuredPromptEditor = React.memo(function StructuredPromptEditor({
   value,
@@ -57,10 +57,7 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
   const updateCanvasField = (field: keyof DynamicPromptCanvas, nextVal: string) => {
     commitSpec({
       ...spec,
-      canvas: {
-        ...(spec.canvas || DEFAULT_EMPTY_CANVAS),
-        [field]: nextVal,
-      },
+      canvas: { ...(spec.canvas || DEFAULT_EMPTY_CANVAS), [field]: nextVal },
     });
   };
 
@@ -82,14 +79,20 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
     } else {
       const restored =
         lastNonEmptyTextRef.current[idx] ||
-        (idx === 0 ? defaultHeadline || 'Your Headline' : idx === 1 ? defaultSubtitle || 'Subtitle' : 'Text');
+        (idx === 0
+          ? defaultHeadline || 'Your Headline'
+          : idx === 1
+            ? defaultSubtitle || 'Subtitle'
+            : 'Text');
       updateLayer(idx, { text: restored });
     }
   };
 
   const removeLayer = (idx: number) => {
-    const layers = (spec.text_layers || []).filter((_, i) => i !== idx);
-    commitSpec({ ...spec, text_layers: layers });
+    commitSpec({
+      ...spec,
+      text_layers: (spec.text_layers || []).filter((_, i) => i !== idx),
+    });
   };
 
   const addLayer = () => {
@@ -111,48 +114,29 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
     commitSpec({ ...spec, rules });
   };
 
-  const removeRule = (idx: number) => {
-    const rules = (spec.rules || []).filter((_, i) => i !== idx);
-    commitSpec({ ...spec, rules });
-  };
-
-  const addRule = () => {
-    const rules = [...(spec.rules || []), 'Keep focal subject unobstructed.'];
-    commitSpec({ ...spec, rules });
-  };
-
   const paletteSwatches = useMemo(
     () => extractAllHexes(spec.canvas?.color_palette),
     [spec.canvas?.color_palette],
   );
 
   return (
-    <div className="studio-prompt-editor">
-      <div {...stylex.props(layoutStyles.rowBetween)} style={{ gap: '8px', flexWrap: 'wrap' }}>
-        <div {...stylex.props(layoutStyles.rowWrap)} style={{ gap: '8px' }}>
-          <span {...stylex.props(layoutStyles.fieldLabel)}>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-ink-muted">
             Dynamic Thumbnail Layout &amp; Style Spec
           </span>
-          <div className="studio-prompt-mode-group" role="group" aria-label="Prompt editor mode">
-            <button
-              type="button"
-              className="studio-prompt-mode-btn"
-              aria-pressed={mode === 'visual'}
-              onClick={() => setMode('visual')}
-            >
-              Visual Blocks
-            </button>
-            <button
-              type="button"
-              className="studio-prompt-mode-btn"
-              aria-pressed={mode === 'raw'}
-              onClick={() => setMode('raw')}
-            >
-              Raw Prompt
-            </button>
-          </div>
+          <SegmentedControl
+            ariaLabel="Prompt editor mode"
+            value={mode}
+            onChange={setMode}
+            layoutId={`${uid}-mode`}
+            options={[
+              { id: 'visual', label: 'Visual Blocks' },
+              { id: 'raw', label: 'Raw Prompt' },
+            ]}
+          />
         </div>
-
         <button
           type="button"
           onClick={() => {
@@ -165,41 +149,33 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
             );
             setMode('visual');
           }}
-          style={{
-            border: 'none',
-            background: 'transparent',
-            color: 'var(--accent)',
-            cursor: 'pointer',
-            fontSize: '11.5px',
-            fontWeight: 600,
-            padding: 0,
-          }}
+          className="cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-info hover:underline"
         >
           Insert Structured Template
         </button>
       </div>
 
       {mode === 'raw' ? (
-        <div {...stylex.props(layoutStyles.field)}>
-          <label htmlFor={`${uid}-raw`} {...stylex.props(layoutStyles.smallText)}>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${uid}-raw`} className="text-xs text-ink-muted">
             Raw prompt sent to Gemini. Follows [CANVAS &amp; PHOTO TREATMENT], [TEXT LAYERS], and [RULES] sections when structured.
           </label>
           <textarea
             id={`${uid}-raw`}
-            className="studio-prompt-textarea"
-            rows={12}
+            rows={14}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="Pick a preset above, click Draft Editable Prompt, or click Insert Structured Template..."
+            placeholder="Pick a preset, click Draft Editable Prompt, or click Insert Structured Template..."
+            className="font-mono text-xs leading-relaxed"
           />
         </div>
       ) : isEmpty ? (
-        <div {...stylex.props(layoutStyles.infoBox)} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <span style={{ fontSize: '12.5px' }}>
+        <div className="flex flex-col gap-2 rounded-lg border border-info/40 bg-info-bg p-3 text-xs">
+          <span>
             No thumbnail layout draft yet
             {activePresetLabel ? ` for preset "${activePresetLabel}"` : ''}. Draft an AI-structured layout for this photo or start with editable blocks.
           </span>
-          <div {...stylex.props(layoutStyles.rowWrap)}>
+          <div className="flex flex-wrap items-center gap-2">
             {onDraftStructured && (
               <Button
                 variant="secondary"
@@ -227,12 +203,12 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
           </div>
         </div>
       ) : isLegacyProse ? (
-        <div {...stylex.props(layoutStyles.warnBox)} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ fontSize: '12.5px' }}>
-            <strong>Unstructured prose prompt saved:</strong> Convert it into clean editable text &amp; style blocks
-            {activePresetLabel ? ` matched to "${activePresetLabel}"` : ''}, or edit it directly in Raw Prompt mode.
+        <div className="flex flex-col gap-2 rounded-lg border border-warn/40 bg-warn-bg p-3 text-xs">
+          <div>
+            <strong>Unstructured prose prompt saved:</strong> Convert it into editable text &amp; style blocks
+            {activePresetLabel ? ` matched to "${activePresetLabel}"` : ''}, or edit in Raw Prompt mode.
           </div>
-          <div {...stylex.props(layoutStyles.rowWrap)}>
+          <div className="flex flex-wrap items-center gap-2">
             {onDraftStructured && (
               <Button
                 variant="secondary"
@@ -243,34 +219,30 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                 onClick={onDraftStructured}
               />
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              label="Edit in Raw Prompt"
-              onClick={() => setMode('raw')}
-            />
+            <Button variant="ghost" size="sm" label="Edit in Raw Prompt" onClick={() => setMode('raw')} />
           </div>
-          <details style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
-            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Preview saved prompt text</summary>
-            <p style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>{value}</p>
+          <details className="text-[11.5px] text-ink-muted">
+            <summary className="cursor-pointer font-semibold">Preview saved prompt text</summary>
+            <p className="mt-1.5 whitespace-pre-wrap leading-relaxed">{value}</p>
           </details>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {/* 1. TEXT LAYERS (Primary user editing target) */}
-          <fieldset className="studio-prompt-section">
-            <legend className="studio-prompt-legend">Text on Thumbnail (Layers)</legend>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div className="flex flex-col gap-3">
+          <fieldset className="rounded-lg border border-border bg-surface-2/60 p-3">
+            <legend className="px-1.5 text-xs font-bold text-ink">Text on Thumbnail (Layers)</legend>
+            <div className="flex flex-col gap-2.5">
               {(spec.text_layers || []).map((layer, idx) => {
                 const isHidden = /^none$/i.test((layer.text || '').trim()) || !layer.text.trim();
                 const hex = extractFirstHex(layer.color);
                 return (
                   <div
                     key={idx}
-                    className={`studio-prompt-layer-card${isHidden ? ' studio-prompt-layer-hidden' : ''}`}
+                    className={`flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 ${
+                      isHidden ? 'opacity-65' : ''
+                    }`}
                   >
-                    <div {...stylex.props(layoutStyles.rowBetween)} style={{ gap: '8px', flexWrap: 'wrap' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 200px' }}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-1 items-center gap-2 min-w-[200px]">
                         <Badge variant={isHidden ? 'neutral' : 'info'} label={`#${idx + 1}`} />
                         <input
                           id={`${uid}-role-${idx}`}
@@ -279,16 +251,16 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                           value={layer.role}
                           onChange={(e) => updateLayer(idx, { role: e.target.value })}
                           placeholder="MAIN HEADLINE"
-                          style={{ fontWeight: 700, fontSize: '12px', textTransform: 'uppercase' }}
+                          className="text-xs font-bold uppercase"
                         />
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           aria-pressed={!isHidden}
                           onClick={() => toggleLayerVisible(idx, isHidden)}
-                          className="studio-prompt-icon-btn"
-                          title={isHidden ? 'Show this text layer on thumbnail' : 'Hide this text layer (NONE)'}
+                          className={iconBtnCls}
+                          title={isHidden ? 'Show this text layer' : 'Hide this text layer (NONE)'}
                         >
                           {isHidden ? <EyeOff size={13} /> : <Eye size={13} />}
                           <span>{isHidden ? 'Hidden' : 'Visible'}</span>
@@ -297,7 +269,7 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                           type="button"
                           aria-label={`Remove layer ${layer.role || idx + 1}`}
                           onClick={() => removeLayer(idx)}
-                          className="studio-prompt-icon-btn studio-prompt-danger-btn"
+                          className={`${iconBtnCls} text-err`}
                           title="Delete text layer"
                         >
                           <Trash2 size={13} />
@@ -305,8 +277,8 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                       </div>
                     </div>
 
-                    <div {...stylex.props(layoutStyles.field)}>
-                      <label htmlFor={`${uid}-text-${idx}`} className="studio-prompt-sublabel">
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor={`${uid}-text-${idx}`} className="text-[11px] font-semibold text-ink-muted">
                         Displayed Text (set NONE to keep textless)
                       </label>
                       <input
@@ -314,14 +286,14 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                         type="text"
                         value={layer.text}
                         onChange={(e) => updateLayer(idx, { text: e.target.value })}
-                        placeholder='Exact wording on thumbnail (or NONE)'
-                        style={{ fontWeight: 600 }}
+                        placeholder="Exact wording on thumbnail (or NONE)"
+                        className="font-semibold"
                       />
                     </div>
 
-                    <div className="studio-prompt-grid2">
-                      <div {...stylex.props(layoutStyles.field)}>
-                        <label htmlFor={`${uid}-pos-${idx}`} className="studio-prompt-sublabel">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`${uid}-pos-${idx}`} className="text-[11px] font-semibold text-ink-muted">
                           Position (1280×720)
                         </label>
                         <input
@@ -329,12 +301,12 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                           type="text"
                           value={layer.position}
                           onChange={(e) => updateLayer(idx, { position: e.target.value })}
-                          placeholder="e.g. Bottom-center (y:650px), centered"
+                          placeholder="e.g. Bottom-center (y:650px)"
                         />
                       </div>
 
-                      <div {...stylex.props(layoutStyles.field)}>
-                        <label htmlFor={`${uid}-font-${idx}`} className="studio-prompt-sublabel">
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`${uid}-font-${idx}`} className="text-[11px] font-semibold text-ink-muted">
                           Font, Size &amp; Tracking
                         </label>
                         <input
@@ -342,19 +314,19 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                           type="text"
                           value={layer.font || ''}
                           onChange={(e) => updateLayer(idx, { font: e.target.value })}
-                          placeholder="e.g. Cormorant Garamond, 96px, regular, +0.05em"
+                          placeholder="e.g. Cormorant Garamond, 96px"
                         />
                       </div>
 
-                      <div {...stylex.props(layoutStyles.field)}>
-                        <label htmlFor={`${uid}-color-${idx}`} className="studio-prompt-sublabel">
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`${uid}-color-${idx}`} className="text-[11px] font-semibold text-ink-muted">
                           Text Color &amp; Opacity
                         </label>
-                        <div className="studio-prompt-color-row">
+                        <div className="flex items-center gap-1.5">
                           <input
                             type="color"
                             aria-label={`Pick color for ${layer.role || `layer ${idx + 1}`}`}
-                            className="studio-prompt-color-picker"
+                            className="h-8 w-9 shrink-0 cursor-pointer rounded border border-border bg-surface p-0.5"
                             value={hex || '#F7F3EA'}
                             onChange={(e) => {
                               const nextHex = e.target.value.toUpperCase();
@@ -377,8 +349,8 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                         </div>
                       </div>
 
-                      <div {...stylex.props(layoutStyles.field)}>
-                        <label htmlFor={`${uid}-fx-${idx}`} className="studio-prompt-sublabel">
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`${uid}-fx-${idx}`} className="text-[11px] font-semibold text-ink-muted">
                           Effects / Shadow
                         </label>
                         <input
@@ -386,32 +358,24 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                           type="text"
                           value={layer.effects || ''}
                           onChange={(e) => updateLayer(idx, { effects: e.target.value })}
-                          placeholder="e.g. Drop shadow 0 2px 6px rgba(0,0,0,0.75) or None"
+                          placeholder="e.g. Drop shadow or None"
                         />
                       </div>
                     </div>
                   </div>
                 );
               })}
-
               <div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  label="Add Text Layer"
-                  icon={<Plus size={12} />}
-                  onClick={addLayer}
-                />
+                <Button variant="ghost" size="sm" label="Add Text Layer" icon={<Plus size={12} />} onClick={addLayer} />
               </div>
             </div>
           </fieldset>
 
-          {/* 2. CANVAS & PHOTO TREATMENT */}
-          <fieldset className="studio-prompt-section">
-            <legend className="studio-prompt-legend">Photo &amp; Style Treatment</legend>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div {...stylex.props(layoutStyles.field)}>
-                <label htmlFor={`${uid}-focal`} className="studio-prompt-sublabel">
+          <fieldset className="rounded-lg border border-border bg-surface-2/60 p-3">
+            <legend className="px-1.5 text-xs font-bold text-ink">Photo &amp; Style Treatment</legend>
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`${uid}-focal`} className="text-[11px] font-semibold text-ink-muted">
                   Focal Subject &amp; Negative Space
                 </label>
                 <input
@@ -422,8 +386,8 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                   placeholder="Where the main subject sits and where open negative space is..."
                 />
               </div>
-              <div {...stylex.props(layoutStyles.field)}>
-                <label htmlFor={`${uid}-lighting`} className="studio-prompt-sublabel">
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`${uid}-lighting`} className="text-[11px] font-semibold text-ink-muted">
                   Lighting, Film Grain &amp; Shading
                 </label>
                 <input
@@ -434,18 +398,18 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                   placeholder="Edge contrast scrim, warm bloom, 35mm grain..."
                 />
               </div>
-              <div {...stylex.props(layoutStyles.field)}>
-                <div {...stylex.props(layoutStyles.rowBetween)}>
-                  <label htmlFor={`${uid}-palette`} className="studio-prompt-sublabel">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor={`${uid}-palette`} className="text-[11px] font-semibold text-ink-muted">
                     Color Palette
                   </label>
                   {paletteSwatches.length > 0 && (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <div className="inline-flex items-center gap-1">
                       {paletteSwatches.map((hex) => (
                         <span
                           key={hex}
                           title={hex}
-                          className="studio-prompt-swatch"
+                          className="h-3.5 w-3.5 rounded-sm border border-border-strong"
                           style={{ backgroundColor: hex }}
                         />
                       ))}
@@ -463,12 +427,11 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
             </div>
           </fieldset>
 
-          {/* 3. RULES */}
-          <fieldset className="studio-prompt-section">
-            <legend className="studio-prompt-legend">Rules &amp; Guardrails</legend>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <fieldset className="rounded-lg border border-border bg-surface-2/60 p-3">
+            <legend className="px-1.5 text-xs font-bold text-ink">Rules &amp; Guardrails</legend>
+            <div className="flex flex-col gap-1.5">
               {(spec.rules || []).map((rule, idx) => (
-                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div key={idx} className="flex items-center gap-1.5">
                   <input
                     id={`${uid}-rule-${idx}`}
                     aria-label={`Rule ${idx + 1}`}
@@ -479,8 +442,10 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                   <button
                     type="button"
                     aria-label={`Remove rule ${idx + 1}`}
-                    onClick={() => removeRule(idx)}
-                    className="studio-prompt-icon-btn studio-prompt-danger-btn"
+                    onClick={() =>
+                      commitSpec({ ...spec, rules: (spec.rules || []).filter((_, i) => i !== idx) })
+                    }
+                    className={`${iconBtnCls} text-err`}
                     title="Delete rule"
                   >
                     <Trash2 size={13} />
@@ -493,7 +458,12 @@ export const StructuredPromptEditor = React.memo(function StructuredPromptEditor
                   size="sm"
                   label="Add Rule"
                   icon={<Plus size={12} />}
-                  onClick={addRule}
+                  onClick={() =>
+                    commitSpec({
+                      ...spec,
+                      rules: [...(spec.rules || []), 'Keep focal subject unobstructed.'],
+                    })
+                  }
                 />
               </div>
             </div>

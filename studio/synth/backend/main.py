@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import platform
 from pathlib import Path
 from typing import Any, Dict, List
@@ -37,6 +38,8 @@ from .models import (
 )
 from .sound_library import SoundLibrary
 from .stem_renderer import StemRenderError
+
+log = logging.getLogger("synth.api")
 
 app = FastAPI(title="Local ABC Ambient Synthesizer Studio", version="2.0.0")
 app.add_middleware(
@@ -162,6 +165,9 @@ def create_job(req: JobCreateRequest) -> JobState | JSONResponse:
         )
     except StemRenderError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        log.exception("Unhandled error in create_job")
+        raise HTTPException(status_code=500, detail=f"Job creation failed: {type(exc).__name__}: {exc}") from exc
 
 
 @app.post("/api/jobs/from-midi", response_model=JobState)
@@ -172,6 +178,14 @@ def create_job_from_midi(req: MidiJobCreateRequest) -> JobState:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except StemRenderError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        log.exception("Unhandled error in create_job_from_midi")
+        raise HTTPException(status_code=500, detail=f"MIDI job render failed: {type(exc).__name__}: {exc}") from exc
+
+
+@app.get("/api/jobs")
+def list_jobs(limit: int = 30) -> Dict[str, Any]:
+    return {"jobs": [j.model_dump() for j in job_mgr.list_jobs(limit=limit)]}
 
 
 @app.get("/api/jobs/{job_id}", response_model=JobState)
@@ -192,6 +206,9 @@ def patch_track(job_id: str, track_id: int, patch: TrackPatchRequest) -> JobStat
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except StemRenderError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        log.exception("Unhandled error in patch_track")
+        raise HTTPException(status_code=500, detail=f"Track patch failed: {type(exc).__name__}: {exc}") from exc
 
 
 @app.post("/api/jobs/{job_id}/remix", response_model=JobState)
@@ -200,6 +217,9 @@ def remix_job(job_id: str, req: RemixRequest) -> JobState:
         return job_mgr.remix_job(job_id, req)
     except JobNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        log.exception("Unhandled error in remix_job")
+        raise HTTPException(status_code=500, detail=f"Remix failed: {type(exc).__name__}: {exc}") from exc
 
 
 @app.get("/api/jobs/{job_id}/audio")
@@ -259,6 +279,9 @@ def synthesize_wav(req: SynthesizeRequest) -> Response:
         )
     except StemRenderError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except Exception as exc:
+        log.exception("Unhandled error in synthesize_wav")
+        raise HTTPException(status_code=500, detail=f"Synthesis failed: {type(exc).__name__}: {exc}") from exc
 
     wav_path = job_mgr.get_master_wav_path(job.job_id)
     wav_bytes = wav_path.read_bytes()

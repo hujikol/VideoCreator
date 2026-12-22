@@ -9,8 +9,28 @@ from typing import Dict, List, Tuple
 import mido
 
 from .config import TRACK_COLORS, build_subprocess_env, resolve_binary
+from .groove import parse_abc_voice_meta, parse_groove_directive
 from .models import HumanizeConfig, NoteEvent, TrackState
 from .sound_library import GM_PROGRAM_NAMES, SoundLibrary
+
+_STANDARD_DRUM_MAP: List[Tuple[str, int]] = [
+    ("C", 36),
+    ("D", 38),
+    ("E", 37),
+    ("F", 42),
+    ("A", 46),
+    ("G", 51),
+    ("B", 49),
+    ("a", 44),
+    ("e", 50),
+    ("b", 45),
+    ("c", 20),
+    ("d", 21),
+    ("f", 22),
+    ("g", 23),
+]
+_DRUMMAP_LINE_RE = re.compile(r"^\s*%%MIDI\s+drummap\s+([^\s]+)\s+\d+", re.IGNORECASE)
+_MIDI_CH10_RE = re.compile(r"^\s*%%MIDI\s+channel\s+10\b", re.IGNORECASE)
 
 
 class ABCValidationError(Exception):
@@ -247,6 +267,10 @@ def repair_abc(raw_abc: str) -> Tuple[str, List[str]]:
             txt = txt[:k_match.start()] + decls + "\n" + txt[k_match.start():]
             repairs.append(f"Declared missing voice(s): {', '.join(missing_voices)}")
 
+    txt, drums_repaired = ensure_drum_maps(txt)
+    if drums_repaired:
+        repairs.append("Added standard drum/ghost-note maps")
+
     # Parse meter & unit length for bar-duration verification
     meter_m = _METER_RE.search(txt)
     unit_m = _UNIT_RE.search(txt)
@@ -437,6 +461,7 @@ def ensure_abc_min_duration(
     body = abc_text[k_match.end():].strip()
 
     voice_splits = list(re.finditer(r"(?m)^\[V:[^\]]+\]\s*$", body))
+    preamble = body[:voice_splits[0].start()].strip() if voice_splits else ""
     parsed_voices: List[Tuple[List[str], List[str]]] = []
 
     if voice_splits:
@@ -516,7 +541,10 @@ def ensure_abc_min_duration(
             out_lines.append(" | ".join(chunk) + suffix)
         rebuilt_blocks.append("\n".join(out_lines))
 
-    extended_abc = header + "\n" + "\n".join(rebuilt_blocks) + "\n"
+    if preamble:
+        extended_abc = header + "\n" + preamble + "\n" + "\n".join(rebuilt_blocks) + "\n"
+    else:
+        extended_abc = header + "\n" + "\n".join(rebuilt_blocks) + "\n"
 
     try:
         abc_to_midi(extended_abc, work_mid_path)
@@ -525,6 +553,52 @@ def ensure_abc_min_duration(
     except Exception:
         abc_to_midi(abc_text, work_mid_path)
         return abc_text, cur_dur, False
+
+
+def ensure_drum_maps(txt: str) -> Tuple[str, bool]:
+    """Ensure every channel-10 drum voice block has K:C clef=perc and the standard + ghost drummap."""
+    voice_splits = list(re.finditer(r"(?m)^\[V:[^\]]+\]\s*$", txt))
+    if not voice_splits:
+        return txt, False
+
+    changed = False
+    out_parts: List[str] = [txt[:voice_splits[0].start()]]
+    for idx, m in enumerate(voice_splits):
+        st = m.start()
+        en = voice_splits[idx + 1].start() if idx + 1 < len(voice_splits) else len(txt)
+        block = txt[st:en]
+        lines = block.split("\n")
+        has_ch10 = any(_MIDI_CH10_RE.match(ln) for ln in lines)
+        if not has_ch10:
+            out_parts.append(block)
+            continue
+
+        has_k_perc = any(re.match(r"^\s*K:\s*.*clef\s*=\s*perc", ln, re.IGNORECASE) for ln in lines[1:6])
+        if not has_k_perc:
+            lines.insert(1, "K:C clef=perc")
+            changed = True
+
+        mapped_letters: set[str] = set()
+        ch10_idx = -1
+        for i, ln in enumerate(lines):
+            if _MIDI_CH10_RE.match(ln) and ch10_idx < 0:
+                ch10_idx = i
+            dm = _DRUMMAP_LINE_RE.match(ln)
+            if dm:
+                mapped_letters.add(dm.group(1))
+
+        missing_lines = [
+            f"%%MIDI drummap {letter} {note}"
+            for letter, note in _STANDARD_DRUM_MAP
+            if letter not in mapped_letters
+        ]
+        if missing_lines and ch10_idx >= 0:
+            lines = lines[:ch10_idx + 1] + missing_lines + lines[ch10_idx + 1:]
+            changed = True
+
+        out_parts.append("\n".join(lines))
+
+    return "".join(out_parts), changed
 
 
 def _guess_pan(idx: int, total: int, is_drum: bool, program: int, name: str) -> float:
@@ -539,31 +613,152 @@ def _guess_pan(idx: int, total: int, is_drum: bool, program: int, name: str) -> 
     return spread[idx % len(spread)]
 
 
-def _default_humanize(program: int, is_drum: bool, preserve_human_timing: bool = False) -> HumanizeConfig:
+def infer_role(name: str, program: int, is_drum: bool, notes: List[NoteEvent]) -> str:
+    """Infer a voice's musical role ('drums'|'bass'|'pad'|'counter'|'comping'|'lead')."""
+    if is_drum:
+        return "drums"
+    low = (name or "").lower()
+    if (32 <= program <= 39) or program == 43 or "bass" in low:
+        return "bass"
+    if (48 <= program <= 55) or (88 <= program <= 95) or "pad" in low:
+        return "pad"
+    if any(kw in low for kw in ("counter", "obbligato", "fill")):
+        return "counter"
+
+    if not notes:
+        return "comping" if program in (0, 1, 2, 3, 4, 5, 6, 7, 11, 24, 25, 26, 27) else "lead"
+
+    sorted_notes = sorted(notes, key=lambda n: n.start)
+    clusters = 0
+    last_start = -1.0
+    for n in sorted_notes:
+        if last_start < 0.0 or (n.start - last_start) > 0.045:
+            clusters += 1
+            last_start = n.start
+    polyphony = len(sorted_notes) / max(1, clusters)
+    if polyphony >= 2.0:
+        return "comping"
+    return "lead"
+
+
+def _default_humanize(
+    program: int,
+    is_drum: bool,
+    preserve_human_timing: bool = False,
+    name: str = "",
+    role: str = "",
+    groove: dict | None = None,
+) -> HumanizeConfig:
     if preserve_human_timing:
         return HumanizeConfig(
-            enabled=False,
+            enabled=True,
             chord_roll_ms=0.0,
             velocity_scale=1.0,
             cc11_swells=False,
             timing_jitter_ms=0.0,
+            swing=0.5,
+            feel_offset_ms=0.0,
+            drift_ms=0.0,
+            accent_strength=0.0,
+            phrase_dynamics=False,
+            legato=1.0,
+            sustain_pedal=False,
+            ghost_notes=False,
         )
-    if is_drum:
+
+    g = groove or {}
+    swing = float(g.get("swing", 0.5))
+    feel = str(g.get("feel", "normal")).lower()
+    feel_mult = 0.5 if feel == "tight" else (1.5 if feel == "loose" else 1.0)
+
+    low_name = (name or "").lower()
+    is_soft = any(kw in low_name for kw in ("felt", "soft", "intimate"))
+    eff_role = role or (
+        "drums" if is_drum
+        else ("pad" if (48 <= program <= 55 or 88 <= program <= 95)
+              else ("comping" if program in (0, 1, 2, 3, 4, 5, 6, 7, 11, 24, 25, 26, 27) else "lead"))
+    )
+
+    if eff_role == "drums" or is_drum:
         return HumanizeConfig(
             enabled=True,
             chord_roll_ms=0.0,
-            velocity_scale=0.78,
+            velocity_scale=0.72 if is_soft else 0.82,
             cc11_swells=False,
-            timing_jitter_ms=6.0,
+            timing_jitter_ms=2.0,
+            swing=swing,
+            feel_offset_ms=0.0,
+            drift_ms=3.0 * feel_mult,
+            accent_strength=0.6,
+            phrase_dynamics=False,
+            legato=1.0,
+            sustain_pedal=False,
         )
-    is_sustained = (40 <= program <= 79)  # strings, brass, sax, winds
-    is_chordal = program in (0, 1, 2, 4, 5, 11, 24, 25, 26, 27)
+
+    vel_scale = 0.72 if is_soft else 0.84
+
+    if eff_role == "bass":
+        return HumanizeConfig(
+            enabled=True,
+            chord_roll_ms=0.0,
+            velocity_scale=vel_scale,
+            cc11_swells=False,
+            timing_jitter_ms=3.0,
+            swing=swing,
+            feel_offset_ms=-6.0,
+            drift_ms=4.0 * feel_mult,
+            accent_strength=0.4,
+            phrase_dynamics=False,
+            legato=0.92,
+            sustain_pedal=False,
+        )
+
+    if eff_role == "pad":
+        return HumanizeConfig(
+            enabled=True,
+            chord_roll_ms=0.0,
+            velocity_scale=vel_scale,
+            cc11_swells=True,
+            timing_jitter_ms=3.0,
+            swing=swing,
+            feel_offset_ms=18.0,
+            drift_ms=5.0 * feel_mult,
+            accent_strength=0.15,
+            phrase_dynamics=False,
+            legato=1.0,
+            sustain_pedal=False,
+        )
+
+    if eff_role == "comping" or (eff_role not in ("lead", "counter") and program in (0, 1, 2, 3, 4, 5, 6, 7, 11, 24, 25, 26, 27)):
+        return HumanizeConfig(
+            enabled=True,
+            chord_roll_ms=14.0,
+            velocity_scale=vel_scale,
+            cc11_swells=False,
+            timing_jitter_ms=3.0,
+            swing=swing,
+            feel_offset_ms=6.0,
+            drift_ms=6.0 * feel_mult,
+            accent_strength=0.4,
+            phrase_dynamics=True,
+            legato=0.9,
+            sustain_pedal=(0 <= program <= 5),
+        )
+
+    is_sustained = (40 <= program <= 79)
     return HumanizeConfig(
         enabled=True,
-        chord_roll_ms=16.0 if is_chordal else 0.0,
-        velocity_scale=0.84,
+        chord_roll_ms=0.0,
+        velocity_scale=vel_scale,
         cc11_swells=is_sustained,
-        timing_jitter_ms=8.0,
+        timing_jitter_ms=3.0,
+        swing=swing,
+        feel_offset_ms=12.0,
+        drift_ms=8.0 * feel_mult,
+        accent_strength=0.35,
+        phrase_dynamics=True,
+        legato=1.0,
+        sustain_pedal=False,
     )
 
 
@@ -654,6 +849,8 @@ def parse_midi_tracks(
     mid_path: Path,
     sound_lib: SoundLibrary,
     preserve_human_timing: bool = False,
+    voice_meta: List[dict] | None = None,
+    groove: dict | None = None,
 ) -> Tuple[List[TrackState], List[mido.MidiTrack], int]:
     """Parse raw MIDI (from abc2midi or direct audio transcription) into TrackState metadata and raw note-bearing MIDI tracks."""
     mid = mido.MidiFile(str(mid_path))
@@ -714,12 +911,17 @@ def parse_midi_tracks(
         )
 
     total = len(parsed_meta)
+    use_voice_meta = voice_meta is not None and len(voice_meta) == total
     states: List[TrackState] = []
     for t_id, meta in enumerate(parsed_meta):
         prog = meta["program"]
         is_drum = meta["is_drum"]
-        name = meta["name"]
-        sound_id = sound_lib.resolve_default_sound(prog, is_drum)
+        name = voice_meta[t_id]["name"] if use_voice_meta else meta["name"]
+        role = infer_role(name, prog, is_drum, meta["notes"])
+        if hasattr(sound_lib, "resolve_sound"):
+            sound_id = sound_lib.resolve_sound(prog, is_drum, name, role)
+        else:
+            sound_id = sound_lib.resolve_default_sound(prog, is_drum)
         states.append(
             TrackState(
                 track_id=t_id,
@@ -733,7 +935,14 @@ def parse_midi_tracks(
                 pan=_guess_pan(t_id, total, is_drum, prog, name),
                 muted=False,
                 solo=False,
-                humanize=_default_humanize(prog, is_drum, preserve_human_timing=preserve_human_timing),
+                humanize=_default_humanize(
+                    prog,
+                    is_drum,
+                    preserve_human_timing=preserve_human_timing,
+                    name=name,
+                    role=role,
+                    groove=groove,
+                ),
                 notes=meta["notes"],
             )
         )

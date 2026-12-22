@@ -4,6 +4,7 @@ import subprocess
 import threading
 from pathlib import Path
 
+import mido
 import numpy as np
 import soundfile as sf
 
@@ -22,6 +23,13 @@ _RENDER_SEMAPHORE = threading.Semaphore(MAX_RENDER_WORKERS)
 
 class StemRenderError(Exception):
     pass
+
+
+def _midi_duration_sec(mid_path: Path) -> float:
+    try:
+        return float(mido.MidiFile(str(mid_path)).length)
+    except Exception:
+        return 0.0
 
 
 def _ensure_stereo_48k_float32(wav_path: Path) -> float:
@@ -75,6 +83,7 @@ def render_stem(
 
     stem_wav_path.parent.mkdir(parents=True, exist_ok=True)
     env = build_subprocess_env()
+    midi_dur = _midi_duration_sec(stem_mid_path)
 
     with _RENDER_SEMAPHORE:
         if sound_entry.engine == "sfizz":
@@ -87,6 +96,7 @@ def render_stem(
             if not sfz_abs.is_file():
                 raise StemRenderError(f"SFZ file not found: {sfz_abs}")
 
+            sfizz_timeout = min(900, max(300, int(midi_dur * 2.5) + 120))
             cmd = [
                 sfizz_exe,
                 "--sfz", str(sfz_abs),
@@ -95,17 +105,25 @@ def render_stem(
                 "--samplerate", str(SAMPLE_RATE),
                 "--quality", "4",
                 "--polyphony", "128",
+                "--use-eot",
             ]
             # CRITICAL: run in SFZ parent dir so relative ../Samples/*.flac paths resolve on Windows
-            proc = subprocess.run(
-                cmd,
-                cwd=str(sfz_abs.parent),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=180,
-            )
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    cwd=str(sfz_abs.parent),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=sfizz_timeout,
+                )
+            except subprocess.TimeoutExpired as exc:
+                stem_wav_path.unlink(missing_ok=True)
+                raise StemRenderError(
+                    f"sfizz_render timed out after {sfizz_timeout}s rendering {sound_entry.name}"
+                ) from exc
             if proc.returncode != 0 or not stem_wav_path.exists():
+                stem_wav_path.unlink(missing_ok=True)
                 raise StemRenderError(
                     f"sfizz_render failed (exit {proc.returncode}): {(proc.stderr or proc.stdout).strip()}"
                 )
@@ -119,6 +137,7 @@ def render_stem(
             if not sf_abs.is_file():
                 raise StemRenderError(f"SoundFont file not found: {sf_abs}")
 
+            fluid_timeout = min(600, max(180, int(midi_dur * 1.5) + 90))
             cmd = [
                 fluidsynth_exe,
                 "-ni",
@@ -131,15 +150,22 @@ def render_stem(
                 str(sf_abs),
                 str(stem_mid_path.resolve()),
             ]
-            proc = subprocess.run(
-                cmd,
-                cwd=str(stem_wav_path.parent),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    cwd=str(stem_wav_path.parent),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=fluid_timeout,
+                )
+            except subprocess.TimeoutExpired as exc:
+                stem_wav_path.unlink(missing_ok=True)
+                raise StemRenderError(
+                    f"fluidsynth timed out after {fluid_timeout}s rendering {sound_entry.name}"
+                ) from exc
             if proc.returncode != 0 or not stem_wav_path.exists():
+                stem_wav_path.unlink(missing_ok=True)
                 raise StemRenderError(
                     f"fluidsynth failed (exit {proc.returncode}): {(proc.stderr or proc.stdout).strip()}"
                 )

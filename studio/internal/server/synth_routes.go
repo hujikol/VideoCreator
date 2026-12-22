@@ -23,6 +23,7 @@ func (s *Server) registerSynthRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/synth/sounds/rescan", s.handleSynthRescan)
 	mux.HandleFunc("GET /api/synth/samples", s.handleSynthSamples)
 	mux.HandleFunc("POST /api/synth/jobs", s.handleSynthCreateJob)
+	mux.HandleFunc("GET /api/synth/jobs", s.handleSynthListJobs)
 	mux.HandleFunc("GET /api/synth/jobs/{job_id}", s.handleSynthGetJob)
 	mux.HandleFunc("POST /api/synth/from-youtube", s.handleSynthFromYouTube)
 	mux.HandleFunc("POST /api/synth/transcribe", s.handleSynthFromYouTube)
@@ -157,6 +158,28 @@ func (s *Server) handleSynthCreateJob(w http.ResponseWriter, r *http.Request) {
 		"saved_slug": savedSlug,
 		"saved_file": savedFile,
 	})
+}
+
+func (s *Server) handleSynthListJobs(w http.ResponseWriter, r *http.Request) {
+	if err := s.orch.Synth.EnsureRunning(r.Context()); err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err)
+		return
+	}
+	limit := 30
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			limit = n
+		}
+	}
+	jobs, err := s.orch.SynthClient.ListJobs(r.Context(), limit)
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, err)
+		return
+	}
+	for i := range jobs {
+		rewriteSynthAudioURLs(&jobs[i])
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"jobs": jobs})
 }
 
 func (s *Server) handleSynthGetJob(w http.ResponseWriter, r *http.Request) {

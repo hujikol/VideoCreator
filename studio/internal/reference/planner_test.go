@@ -18,6 +18,19 @@ import (
 	"videocreator/studio/internal/synth"
 )
 
+func TestMain(m *testing.M) {
+	if stubPath := os.Getenv("TEST_FAKE_AGY_JSON"); stubPath != "" {
+		b, err := os.ReadFile(stubPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		_, _ = os.Stdout.Write(b)
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
 func TestEnforceTrackDurationModes(t *testing.T) {
 	if got := EnforceTrackDuration(215, 180, "exact"); got != 180 {
 		t.Fatalf("exact mode expected 180, got %v", got)
@@ -395,12 +408,13 @@ func TestEnrichTranscriptionWithGeminiPostPass(t *testing.T) {
 	if err := os.WriteFile(jsonPath, raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmdPath := filepath.Join(tmp, "fake_agy.cmd")
-	if err := os.WriteFile(cmdPath, []byte(fmt.Sprintf("@echo off\r\ntype \"%s\"\r\n", jsonPath)), 0o755); err != nil {
+	selfExe, err := os.Executable()
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("TEST_FAKE_AGY_JSON", jsonPath)
 
-	p := NewPlanner(&config.Config{}, logbus.New(), agy.New(cmdPath, "gemini-4-neon-medium"))
+	p := NewPlanner(&config.Config{}, logbus.New(), agy.New(selfExe, "gemini-4-neon-medium"))
 	res, err := p.EnrichTranscriptionWithGemini(context.Background(), &synth.TranscribeAudioResponse{
 		Title:        "demo_song",
 		DurationSec:  120,
@@ -443,12 +457,13 @@ func TestGenerateABCFromPrompt(t *testing.T) {
 	if err := os.WriteFile(jsonPath, raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmdPath := filepath.Join(tmp, "fake_agy.cmd")
-	if err := os.WriteFile(cmdPath, []byte(fmt.Sprintf("@echo off\r\ntype \"%s\"\r\n", jsonPath)), 0o755); err != nil {
+	selfExe, err := os.Executable()
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("TEST_FAKE_AGY_JSON", jsonPath)
 
-	p := NewPlanner(&config.Config{}, logbus.New(), agy.New(cmdPath, "gemini-4-neon-medium"))
+	p := NewPlanner(&config.Config{}, logbus.New(), agy.New(selfExe, "gemini-4-neon-medium"))
 	res, err := p.GenerateABCFromPrompt(context.Background(), GenerateABCRequest{
 		Prompt:          "A cozy 3/4 winter fireplace waltz on solo grand piano",
 		TargetKey:       "Dm",
@@ -490,12 +505,13 @@ func TestArrangementStyleBlueprintAndRefineABCWithPrompt(t *testing.T) {
 	if err := os.WriteFile(jsonPath, raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmdPath := filepath.Join(tmp, "fake_agy.cmd")
-	if err := os.WriteFile(cmdPath, []byte(fmt.Sprintf("@echo off\r\ntype \"%s\"\r\n", jsonPath)), 0o755); err != nil {
+	selfExe, err := os.Executable()
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("TEST_FAKE_AGY_JSON", jsonPath)
 
-	p := NewPlanner(&config.Config{}, logbus.New(), agy.New(cmdPath, "gemini-4-neon-medium"))
+	p := NewPlanner(&config.Config{}, logbus.New(), agy.New(selfExe, "gemini-4-neon-medium"))
 	res, err := p.RefineABCWithPrompt(context.Background(), RefineABCRequest{
 		CurrentABC:       "X:1\nT:Winter Fireplace Waltz\nM:3/4\nL:1/8\nQ:1/4=84\nV:Piano name=\"Grand Piano\" clef=treble\nK:Dm\n[V:Piano]\n%%MIDI program 0\nD2 F2 A2 | E2 G2 B2 | F2 A2 d2 | A6 |]\n",
 		Instruction:      "Add a flute counter-melody voice and richer chord voicings.",

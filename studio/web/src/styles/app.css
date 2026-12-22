@@ -1,0 +1,556 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name='color-scheme'][content='light']) {
+    color-scheme: light;
+  }
+
+  /* Crisp neutral studio grey palette (zero blue/purple cast) */
+  --bg: light-dark(#f5f5f7, #0f0f12);
+  --surface: light-dark(#ffffff, #17171b);
+  --surface-2: light-dark(#efeff2, #202026);
+  --surface-3: light-dark(#e5e5ea, #2a2a32);
+  --border: light-dark(#d4d4d8, #2e2e36);
+  --border-strong: light-dark(#a1a1aa, #464652);
+  --text: light-dark(#141416, #f4f4f5);
+  --text-muted: light-dark(#52525b, #a8a8b3);
+  --accent: light-dark(#18181b, #f4f4f5);
+  --accent-fg: light-dark(#ffffff, #09090b);
+  --accent-subtle: light-dark(#e4e4e7, #2c2c34);
+
+  --ok: light-dark(#15803d, #4ade80);
+  --ok-bg: light-dark(rgba(21, 128, 61, 0.1), rgba(74, 222, 128, 0.14));
+  --warn: light-dark(#b45309, #fbbf24);
+  --warn-bg: light-dark(rgba(180, 83, 9, 0.1), rgba(251, 191, 36, 0.14));
+  --err: light-dark(#b91c1c, #f87171);
+  --err-bg: light-dark(rgba(185, 28, 28, 0.1), rgba(248, 113, 113, 0.14));
+  --info: light-dark(#0369a1, #38bdf8);
+  --info-bg: light-dark(rgba(3, 105, 161, 0.1), rgba(56, 189, 248, 0.14));
+
+  --scrollbar-track: light-dark(#ededf0, #16161a);
+  --scrollbar-thumb: light-dark(#9ca3af, #52525b);
+
+  accent-color: var(--info);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-ink-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-err: var(--err);
+  --color-err-bg: var(--err-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+}
+
+@supports not (scrollbar-color: auto) {
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Figtree', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--info);
+    text-underline-offset: 2px;
+  }
+
+  input[type='text'],
+  input[type='url'],
+  input[type='search'],
+  input[type='number'],
+  input[type='datetime-local'],
+  select,
+  textarea {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-size: 13px;
+    color: var(--text);
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  input[aria-invalid='true'],
+  textarea[aria-invalid='true'],
+  select[aria-invalid='true'] {
+    border-color: var(--err);
+    background: var(--err-bg);
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible,
+  a:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--info);
+    outline-offset: 2px;
+  }
+}
+
+/* Native accessible dialogs & slide-over sheets */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.side-sheet {
+  margin: 0 0 0 auto;
+  padding: 0;
+  block-size: 100dvh;
+  max-block-size: 100dvh;
+  border: 0;
+  border-inline-start: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: -18px 0 48px rgba(0, 0, 0, 0.34);
+}
+
+dialog.side-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.studio-dialog {
+  margin: auto;
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.38);
+  max-block-size: min(90dvh, 760px);
+  overflow-y: auto;
+}
+
+dialog.studio-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+dialog.cmd-palette {
+  margin: min(14dvh, 110px) auto auto;
+  padding: 0;
+  inline-size: min(92dvw, 560px);
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.44);
+  overflow: hidden;
+}
+
+dialog.cmd-palette[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Native collapsible <details> disclosures with progressive open/close animation */
+details.studio-disclosure {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  padding: 8px 12px;
+}
+
+details.studio-disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  user-select: none;
+}
+
+details.studio-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.studio-disclosure > summary::before {
+  content: '';
+  inline-size: 0.45em;
+  block-size: 0.45em;
+  flex-shrink: 0;
+  border-inline-end: 1.75px solid currentColor;
+  border-block-end: 1.75px solid currentColor;
+  rotate: -45deg;
+  margin-inline-end: 2px;
+}
+
+details.studio-disclosure[open] > summary::before {
+  rotate: 45deg;
+}
+
+details.studio-disclosure[open] > summary {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+details.studio-disclosure::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+details.studio-disclosure:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  details.studio-disclosure > summary::before {
+    transition: rotate 0.18s ease;
+  }
+  details.studio-disclosure::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+/* Native accessible <progress> spinner & bar */
+.loading-spinner {
+  --spinner-size: 1em;
+  --spinner-width: 2.25px;
+  --spinner-color: currentColor;
+  --spinner-duration: 1.1s;
+
+  appearance: none;
+  background: none;
+  border: 0 solid transparent;
+  border-radius: 9999px;
+  display: inline-grid;
+  inline-size: var(--spinner-size);
+  block-size: var(--spinner-size);
+  flex-shrink: 0;
+  overflow: hidden;
+  vertical-align: middle;
+  forced-color-adjust: none;
+  animation: studio-spin var(--spinner-duration) linear infinite;
+  background-image: conic-gradient(
+    in oklch from 0.25turn,
+    var(--spinner-color) 0% 35%,
+    transparent 35% 100%
+  );
+
+  @media (prefers-reduced-motion: reduce) {
+    --spinner-duration: 6s;
+  }
+
+  &::-webkit-progress-bar,
+  &::-webkit-progress-value {
+    background: transparent;
+    border-radius: 9999px;
+  }
+
+  &::-moz-progress-bar {
+    background: transparent;
+    border-radius: 9999px;
+  }
+}
+
+@supports (background-clip: border-area) {
+  .loading-spinner {
+    border-width: var(--spinner-width);
+    background-clip: border-area;
+  }
+}
+
+@supports not (background-clip: border-area) {
+  .loading-spinner {
+    padding: var(--spinner-width);
+    mask-image: conic-gradient(#000 0 0), conic-gradient(#000 0 0);
+    mask-clip: border-box, content-box;
+    mask-composite: exclude;
+  }
+}
+
+@keyframes studio-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.step-progress {
+  --bar-color: var(--accent);
+  --bar-track: var(--surface-3);
+
+  appearance: none;
+  display: block;
+  inline-size: 100%;
+  block-size: 7px;
+  border: 0;
+  border-radius: 9999px;
+  overflow: clip;
+  background-color: var(--bar-track);
+  container-type: inline-size;
+}
+
+.step-progress[data-tone='ok'] {
+  --bar-color: var(--ok);
+}
+.step-progress[data-tone='warn'] {
+  --bar-color: var(--warn);
+}
+.step-progress[data-tone='err'] {
+  --bar-color: var(--err);
+}
+.step-progress[data-tone='info'] {
+  --bar-color: var(--info);
+}
+
+.step-progress::-webkit-progress-bar {
+  background: transparent;
+  border-radius: 9999px;
+}
+
+.step-progress::-webkit-progress-value {
+  background-color: var(--bar-color);
+  border-radius: 9999px;
+  transition: inline-size 0.25s ease;
+}
+
+.step-progress::-moz-progress-bar {
+  background-color: var(--bar-color);
+  border-radius: 9999px;
+}
+
+.step-progress:indeterminate::-webkit-progress-value {
+  inline-size: 35%;
+  animation: step-indeterminate 1.4s infinite linear;
+}
+
+.step-progress:indeterminate::-moz-progress-bar {
+  inline-size: 35%;
+  animation: step-indeterminate 1.4s infinite linear;
+}
+
+@keyframes step-indeterminate {
+  0% {
+    translate: -100% 0;
+  }
+  100% {
+    translate: 100cqi 0;
+  }
+}
+
+/* Studio DAW timeline & clip chrome */
+.daw-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.daw-transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.daw-timecode {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  letter-spacing: 0.03em;
+}
+
+.daw-workspace {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.daw-headers {
+  display: flex;
+  flex-direction: column;
+  border-inline-end: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.daw-ruler-corner {
+  block-size: 32px;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.daw-track-header {
+  block-size: 106px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.daw-lanes-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  position: relative;
+  background: var(--bg);
+}
+
+.daw-ruler {
+  position: relative;
+  block-size: 32px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.daw-lane {
+  position: relative;
+  block-size: 106px;
+  border-bottom: 1px solid var(--border);
+}
+
+.daw-clip {
+  position: absolute;
+  inset-block: 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.daw-clip[data-selected='true'] {
+  outline: 2px solid var(--info);
+  outline-offset: 1px;
+}
+
+.daw-clip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.28);
+  cursor: grab;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.daw-clip-trim {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 8px;
+  cursor: ew-resize;
+  z-index: 3;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.daw-playhead {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 2px;
+  background: #ef4444;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.daw-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  inline-size: 84px;
+}
+
+.daw-meter-bar {
+  block-size: 5px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.daw-meter-fill {
+  block-size: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ok) 0%, var(--warn) 78%, var(--err) 96%);
+  transition: inline-size 60ms linear;
+}

@@ -9,19 +9,17 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@astryxdesign/core": "^0.7.17",
-    "@astryxdesign/theme-neutral": "^0.7.17",
-    "@stylexjs/stylex": "^0.19.2",
     "lucide-react": "^0.511.0",
+    "motion": "^12.15.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "^0.7.17",
-    "@stylexjs/unplugin": "^0.19.2",
+    "@tailwindcss/vite": "^4.1.7",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",
+    "tailwindcss": "^4.1.7",
     "typescript": "^5.8.2",
     "vite": "^6.3.2"
   }

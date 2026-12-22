@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "key",
+    "meter",
+    "base_bpm",
+    "swing",
+    "motif",
+    "notes",
+    "sections",
+    "voices"
+  ],
+  "properties": {
+    "title": { "type": "string" },
+    "key": { "type": "string" },
+    "meter": { "type": "string" },
+    "base_bpm": { "type": "integer" },
+    "swing": { "type": "number" },
+    "motif": { "type": "string" },
+    "notes": { "type": "string" },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "bars",
+          "bpm",
+          "tempo_shape",
+          "energy",
+          "dynamic",
+          "texture",
+          "chords"
+        ],
+        "properties": {
+          "label": { "type": "string" },
+          "bars": { "type": "integer" },
+          "bpm": { "type": "integer" },
+          "tempo_shape": {
+            "type": "string",
+            "enum": ["steady", "rubato", "ritardando", "accelerando"]
+          },
+          "energy": { "type": "integer" },
+          "dynamic": { "type": "string" },
+          "texture": { "type": "string" },
+          "chords": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "voices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "gm_program", "role", "register"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "gm_program": { "type": "integer" },
+          "role": {
+            "type": "string",
+            "enum": ["lead", "counter", "comping", "pad", "bass", "drums", "arp"]
+          },
+          "register": { "type": "string" }
+        }
+      }
+    }
+  }
+}

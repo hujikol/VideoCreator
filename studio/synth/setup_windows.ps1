@@ -234,6 +234,12 @@ if (-not $SkipSFZ) {
             }
         }
     }
+
+    $VscoDir = Join-Path $SfzDir "vsco2-ce"
+    if (Test-Path $VscoDir) {
+        Write-Host "Generating SFZ definitions for vsco2-ce..."
+        & $VenvPython (Join-Path $Root "tools\generate_vsco_sfz.py") --root $VscoDir
+    }
 }
 
 if (-not $SkipModels) {

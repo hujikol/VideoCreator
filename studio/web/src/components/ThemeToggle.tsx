@@ -29,12 +29,6 @@ export function applyColorSchemeToDocument(pref: ColorSchemePref) {
   document.documentElement.dataset.theme = resolved;
 }
 
-export function prefToAstryxMode(pref: ColorSchemePref): 'system' | 'dark' | 'light' {
-  if (pref === 'dark') return 'dark';
-  if (pref === 'light') return 'light';
-  return 'system';
-}
-
 export function ThemeToggle({
   value,
   onChange,
@@ -79,24 +73,16 @@ export function ThemeToggle({
   };
 
   const options: { id: ColorSchemePref; label: string; icon: React.ReactNode }[] = [
-    { id: 'dark', label: 'Grey Dark', icon: <Moon size={13} /> },
-    { id: 'light', label: 'Bright', icon: <Sun size={13} /> },
-    { id: 'light dark', label: 'System', icon: <Monitor size={13} /> },
+    { id: 'dark', label: 'Dark', icon: <Moon size={12} /> },
+    { id: 'light', label: 'Light', icon: <Sun size={12} /> },
+    { id: 'light dark', label: 'Auto', icon: <Monitor size={12} /> },
   ];
 
   return (
     <div
       role="group"
       aria-label="Theme mode"
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        backgroundColor: 'var(--surface-2)',
-        border: '1px solid var(--border)',
-        borderRadius: '6px',
-        padding: '2px',
-        gap: '2px',
-      }}
+      className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5"
     >
       {options.map((opt) => {
         const active = value === opt.id;
@@ -105,23 +91,16 @@ export function ThemeToggle({
             key={opt.id}
             type="button"
             aria-pressed={active}
+            title={opt.label}
             onClick={() => selectPref(opt.id)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              padding: '4px 9px',
-              fontSize: '12px',
-              fontWeight: active ? 600 : 500,
-              borderRadius: '4px',
-              border: 'none',
-              cursor: 'pointer',
-              backgroundColor: active ? 'var(--accent)' : 'transparent',
-              color: active ? 'var(--accent-fg)' : 'var(--text-muted)',
-            }}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-semibold transition-colors ${
+              active
+                ? 'bg-accent text-accent-fg'
+                : 'text-ink-muted hover:text-ink'
+            }`}
           >
             {opt.icon}
-            <span>{opt.label}</span>
+            <span className="hidden sm:inline">{opt.label}</span>
           </button>
         );
       })}

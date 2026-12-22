@@ -25,6 +25,7 @@ from .abc_processor import (
 )
 from .audio_dsp import compute_accuracy_metrics
 from .config import JOBS_DIR, MASTERING_PRESETS, MAX_RENDER_WORKERS, SAMPLE_RATE
+from .groove import apply_expressive_tempo, parse_abc_voice_meta, parse_groove_directive
 from .midi_humanizer import compute_stem_cache_hash, humanize_track_to_midi, serialize_raw_track
 from .mixer_master import mix_and_master
 from .models import (
@@ -80,6 +81,28 @@ class JobManager:
         if not state_path.exists():
             raise JobNotFoundError(f"Job not found: {job_id}")
         return JobState.model_validate_json(state_path.read_text(encoding="utf-8"))
+
+    def list_jobs(self, limit: int = 30) -> List[JobState]:
+        cap = max(1, min(100, int(limit)))
+        items: List[JobState] = []
+        if not JOBS_DIR.exists():
+            return items
+        for child in JOBS_DIR.iterdir():
+            if not child.is_dir():
+                continue
+            state_path = child / "state.json"
+            if not state_path.is_file():
+                continue
+            try:
+                st = JobState.model_validate_json(state_path.read_text(encoding="utf-8"))
+                # Strip per-note arrays so session list payloads stay small & fast
+                for tr in st.tracks:
+                    tr.notes = []
+                items.append(st)
+            except Exception as exc:
+                log.debug("Skipping unreadable job state %s: %s", state_path, exc)
+        items.sort(key=lambda j: j.updated_at or j.created_at or "", reverse=True)
+        return items[:cap]
 
     def get_master_wav_path(self, job_id: str) -> Path:
         job_dir = self._job_dir(job_id)
@@ -160,6 +183,8 @@ class JobManager:
 
     def create_job(self, req: JobCreateRequest) -> JobState:
         clean_abc, repairs = repair_abc(req.abc)
+        groove = parse_groove_directive(clean_abc)
+        voice_meta = parse_abc_voice_meta(clean_abc)
         title = (req.title or "").strip() or extract_abc_title(clean_abc, "Ambient ABC Session")
         preset = req.preset if req.preset in MASTERING_PRESETS else "jazz_club"
 
@@ -180,7 +205,16 @@ class JobManager:
         else:
             abc_to_midi(clean_abc, source_mid_path)
 
-        tracks, raw_tracks, _ = parse_midi_tracks(source_mid_path, self.sound_lib, preserve_human_timing=False)
+        if req.expressive_tempo:
+            apply_expressive_tempo(source_mid_path, req.seed, float(groove["rubato"]))
+
+        tracks, raw_tracks, _ = parse_midi_tracks(
+            source_mid_path,
+            self.sound_lib,
+            preserve_human_timing=False,
+            voice_meta=voice_meta,
+            groove=groove,
+        )
         if not tracks:
             raise ABCValidationError("ABC rendered to MIDI with zero note tracks")
 
@@ -341,6 +375,7 @@ class JobManager:
 
             track = state.tracks[target_idx]
             needs_stem_render = False
+            needs_remix = False
 
             if patch.sound_id is not None and patch.sound_id != track.sound_id:
                 if self.sound_lib.get(patch.sound_id) is None:
@@ -350,18 +385,38 @@ class JobManager:
             if patch.transpose is not None and patch.transpose != track.transpose:
                 track.transpose = max(-36, min(36, int(patch.transpose)))
                 needs_stem_render = True
-            if patch.humanize is not None and patch.humanize != track.humanize:
-                track.humanize = patch.humanize
-                needs_stem_render = True
+            if patch.humanize is not None:
+                merged_hum = track.humanize.model_copy(
+                    update=patch.humanize.model_dump(exclude_unset=True)
+                )
+                if merged_hum != track.humanize:
+                    track.humanize = merged_hum
+                    needs_stem_render = True
 
             if patch.gain_db is not None:
-                track.gain_db = max(-36.0, min(18.0, float(patch.gain_db)))
+                next_gain = max(-36.0, min(18.0, float(patch.gain_db)))
+                if abs(next_gain - float(track.gain_db)) > 1e-6:
+                    track.gain_db = next_gain
+                    needs_remix = True
             if patch.pan is not None:
-                track.pan = max(-1.0, min(1.0, float(patch.pan)))
+                next_pan = max(-1.0, min(1.0, float(patch.pan)))
+                if abs(next_pan - float(track.pan)) > 1e-6:
+                    track.pan = next_pan
+                    needs_remix = True
             if patch.muted is not None:
-                track.muted = bool(patch.muted)
+                next_muted = bool(patch.muted)
+                if next_muted != bool(track.muted):
+                    track.muted = next_muted
+                    needs_remix = True
             if patch.solo is not None:
-                track.solo = bool(patch.solo)
+                next_solo = bool(patch.solo)
+                if next_solo != bool(track.solo):
+                    track.solo = next_solo
+                    needs_remix = True
+
+            master_wav_path = job_dir / "master.wav"
+            if not needs_stem_render and not needs_remix and master_wav_path.exists():
+                return state
 
             if needs_stem_render:
                 source_mid_path = job_dir / "source.mid"
@@ -402,13 +457,17 @@ class JobManager:
             stems_dir = job_dir / "stems"
 
             preset = req.preset if req.preset in MASTERING_PRESETS else state.mastering.preset
-            state.mastering = MasteringConfig(
+            next_mastering = MasteringConfig(
                 preset=preset,
                 reverb_wet=req.reverb_wet,
                 room_size=req.room_size,
                 warmth_db=req.warmth_db,
             )
-            dur_sec = mix_and_master(stems_dir, state.tracks, state.mastering, job_dir / "master.wav")
+            master_wav_path = job_dir / "master.wav"
+            if next_mastering == state.mastering and master_wav_path.exists():
+                return state
+            state.mastering = next_mastering
+            dur_sec = mix_and_master(stems_dir, state.tracks, state.mastering, master_wav_path)
             ver = int(time.time() * 1000)
             state.duration_sec = dur_sec
             state.version = ver

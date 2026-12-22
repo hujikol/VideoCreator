@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { Button } from '@astryxdesign/core/Button';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Cloud, Cpu, Play, RefreshCw, Square } from 'lucide-react';
 import { api } from '../api';
+import { Badge, Button } from './ui';
 import { Spinner } from './ProgressUI';
 import type { SynthHealth, SynthStatus } from '../types';
 
@@ -40,12 +39,16 @@ export const SynthStatusCard = React.memo(function SynthStatusCard({
 
   const bins = health?.binaries;
   const summary = isRunning
-    ? `ABC Synth · ${bins?.sfizz_render ? 'sfizz ✓' : 'sfizz ✗'} · ${bins?.fluidsynth ? 'FluidSynth ✓' : 'FluidSynth ✗'} · ${health?.sfz_count ?? 0} SFZ`
+    ? `Synth Ready · ${health?.sfz_count ?? 0} SFZ`
     : isStarting
-      ? 'Starting Local ABC Synth...'
+      ? 'Starting Synth...'
       : state === 'error'
-        ? 'ABC Synth Error'
-        : 'ABC Synth Idle';
+        ? 'Synth Error'
+        : 'Synth Idle';
+
+  const detailTitle = isRunning
+    ? `ABC Synth running · sfizz ${bins?.sfizz_render ? 'OK' : 'missing'} · FluidSynth ${bins?.fluidsynth ? 'OK' : 'missing'} · ${health?.sfz_count ?? 0} SFZ`
+    : summary;
 
   const runAction = async (kind: 'start' | 'stop' | 'rescan', fn: () => Promise<unknown>) => {
     setBusyAction(kind);
@@ -60,53 +63,48 @@ export const SynthStatusCard = React.memo(function SynthStatusCard({
   };
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+    <div className="flex items-center gap-1.5 min-w-0">
       <Badge
         variant={badgeVariant}
+        title={detailTitle}
         icon={isStarting ? <Spinner label="Starting ABC Synth" /> : <Cpu size={12} />}
         label={summary}
       />
 
       {driveConnected ? (
-        <Badge variant="success" icon={<Cloud size={12} />} label="Drive Connected" />
+        <Badge
+          variant="success"
+          icon={<Cloud size={11} />}
+          label="Drive"
+          className="hidden md:inline-flex"
+        />
       ) : (
         <a
           href="/api/auth/drive/start"
           target="_blank"
           rel="noreferrer"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            padding: '4px 9px',
-            borderRadius: '6px',
-            border: '1px solid var(--border-strong)',
-            backgroundColor: 'var(--surface-2)',
-            color: 'var(--text)',
-            textDecoration: 'none',
-            fontSize: '12px',
-            fontWeight: 600,
-          }}
           title="Optional local Google Drive OAuth for project browsing & backups"
+          className="hidden md:inline-flex items-center gap-1 rounded-full border border-border-strong bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-ink no-underline hover:bg-surface-3"
         >
-          <Cloud size={12} />
-          <span>Connect Drive</span>
+          <Cloud size={11} />
+          <span>Drive</span>
         </a>
       )}
 
       {isRunning ? (
         <>
           <Button
-            variant="secondary"
+            variant="ghost"
             size="sm"
-            label="Rescan Sounds"
+            label="Rescan"
             icon={<RefreshCw size={12} />}
             isLoading={busyAction === 'rescan'}
+            className="hidden lg:inline-flex"
             onClick={() =>
               runAction('rescan', async () => {
                 const res = await api.rescanSynthSounds();
                 onNotify?.(
-                  `Rescanned local sound library: ${res.counts?.sfz_count ?? 0} SFZ, ${res.counts?.soundfont_count ?? 0} SoundFont(s).`,
+                  `Rescanned sound library: ${res.counts?.sfz_count ?? 0} SFZ, ${res.counts?.soundfont_count ?? 0} SoundFont(s).`,
                 );
               })
             }
@@ -115,8 +113,8 @@ export const SynthStatusCard = React.memo(function SynthStatusCard({
             <Button
               variant="ghost"
               size="sm"
-              label="Stop Synth"
-              icon={<Square size={12} />}
+              label="Stop"
+              icon={<Square size={11} />}
               isLoading={busyAction === 'stop'}
               onClick={() => runAction('stop', () => api.stopSynth())}
             />
@@ -126,8 +124,8 @@ export const SynthStatusCard = React.memo(function SynthStatusCard({
         <Button
           variant="secondary"
           size="sm"
-          label={isStarting ? 'Starting...' : 'Start Synth'}
-          icon={<Play size={12} />}
+          label={isStarting ? 'Starting...' : 'Start'}
+          icon={<Play size={11} />}
           isLoading={busyAction === 'start' || isStarting}
           onClick={() =>
             runAction('start', async () => {

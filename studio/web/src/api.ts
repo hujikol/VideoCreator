@@ -100,6 +100,8 @@ export const api = {
       '/api/synth/jobs',
       body,
     ),
+  listSynthJobs: (limit = 30) =>
+    apiFetch<{ jobs: SynthJobState[] }>(`/api/synth/jobs?limit=${limit}`),
   getSynthJob: (jobId: string) =>
     apiFetch<SynthJobState>(`/api/synth/jobs/${encodeURIComponent(jobId)}`),
   saveSynthJobToProject: (jobId: string, body: { album_name: string; track_title?: string }) =>
@@ -111,7 +113,7 @@ export const api = {
     source_type?: 'youtube' | 'file';
     youtube_url?: string;
     file_path?: string;
-    mode?: 'accurate' | 'fast';
+    mode?: 'accurate' | 'fast' | 'solo';
     title?: string;
     custom_prompt?: string;
     start_sec?: number;
@@ -125,7 +127,7 @@ export const api = {
     source_type?: 'youtube' | 'file';
     youtube_url?: string;
     file_path?: string;
-    mode?: 'accurate' | 'fast';
+    mode?: 'accurate' | 'fast' | 'solo';
     title?: string;
     custom_prompt?: string;
     start_sec?: number;
@@ -138,7 +140,9 @@ export const api = {
   rearrangeSongABC: (body: {
     source_abc: string;
     title?: string;
-    mood_alteration: string;
+    mood_alteration?: string;
+    direct_prompt?: string;
+    preserve_melody?: boolean;
     target_instruments?: string[];
     arrangement_style?: string;
     richness?: 'intimate' | 'rich' | 'lush';
@@ -365,6 +369,8 @@ export const api = {
   },
 
   listProjects: () => apiFetch<{ projects: ProjectState[] }>('/api/projects'),
+  createProjectFolder: (name: string) =>
+    jsonPost<ProjectState>('/api/projects', { name }),
   uploadSingleTrack: async (file: File, projectName?: string) => {
     const form = new FormData();
     form.append('file', file);

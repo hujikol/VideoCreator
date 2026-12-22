@@ -666,7 +666,7 @@ func (o *Orchestrator) TranscribeAudioToABC(ctx context.Context, req YouTubeToAB
 		seedVal = 42
 	}
 	mode := strings.ToLower(strings.TrimSpace(req.Mode))
-	if mode != "fast" {
+	if mode != "fast" && mode != "solo" {
 		mode = "accurate"
 	}
 
@@ -729,6 +729,8 @@ func (o *Orchestrator) TranscribeAudioToABC(ctx context.Context, req YouTubeToAB
 	modeLabel := "4-stem ONNX + Basic Pitch + DSP"
 	if mode == "fast" {
 		modeLabel = "Fast single-pass Basic Pitch ONNX + DSP"
+	} else if mode == "solo" {
+		modeLabel = "Solo 1-Instrument Basic Pitch ONNX + DSP"
 	}
 	o.SetOp("yt_abc", "running", 26, fmt.Sprintf("Transcribing %q locally (%s)...", sourceTitle, modeLabel), "")
 	o.Bus.Progress("synth", "transcribe", 26, fmt.Sprintf("Transcribing %q via %s...", sourceTitle, modeLabel))
@@ -1431,6 +1433,19 @@ func (o *Orchestrator) ListProjectABCScores(ctx context.Context, slugOrName stri
 }
 
 // SaveProjectABCScore saves (or updates with revision history) an ABC score under projects/<album>/abc/ and outputs/<slug>/abc_scores.json.
+// CreateProjectFolder creates a new local project folder under projects/ and returns its ProjectState.
+func (o *Orchestrator) CreateProjectFolder(ctx context.Context, name string) (*model.ProjectState, error) {
+	clean := sanitizeFolderName(strings.TrimSpace(name))
+	if clean == "" {
+		return nil, fmt.Errorf("project folder name is required")
+	}
+	projDir := filepath.Join(o.Cfg.ProjectsDir, clean)
+	if err := os.MkdirAll(projDir, 0o755); err != nil {
+		return nil, err
+	}
+	return o.GetProject(ctx, clean)
+}
+
 func (o *Orchestrator) SaveProjectABCScore(ctx context.Context, slugOrName string, req SaveABCScoreRequest) (*model.SavedABCScore, string, error) {
 	targetName := firstNonEmptyPipeline(slugOrName, req.AlbumName, req.Title, fmt.Sprintf("ABC_Session_%s", time.Now().Format("20060102_1504")))
 	st, err := o.GetProject(ctx, targetName)

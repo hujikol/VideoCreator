@@ -578,6 +578,56 @@ def _transcribe_single_stem(
     )
 
 
+def _transcribe_solo_single_instrument(
+    source_wav: Path,
+    on_progress: Optional[Callable[[float, str], None]] = None,
+) -> List[VoiceTrack]:
+    """
+    Solo 1-instrument mode: skips Demucs 4-stem separation and HPSS/pitch-register splitting,
+    preserving the entire performance on one unified polyphonic track.
+    """
+    if on_progress:
+        on_progress(35.0, "Running Solo 1-Instrument Basic Pitch ONNX (no stem split)...")
+
+    y_22k, _ = load_mono_audio(source_wav, target_sr=BP_SR)
+    notes_mat, onsets_mat = _run_basic_pitch_inference(
+        y_22k,
+        on_progress=(lambda msg: on_progress(50.0, msg)) if on_progress else None,
+    )
+    raw = _decode_basic_pitch_notes(
+        notes_mat,
+        onsets_mat,
+        onset_threshold=0.45,
+        frame_threshold=0.28,
+        min_note_frames=4,
+        min_midi=21,
+        max_midi=108,
+        melodia_trick=True,
+    )
+    cleaned = denoise_notes(
+        raw,
+        role="harmony",
+        min_dur_sec=0.05,
+        min_velocity=20,
+        min_pitch=21,
+        max_pitch=108,
+        max_polyphony=8,
+    )
+    if not cleaned:
+        return []
+    return [
+        VoiceTrack(
+            voice_id="Solo",
+            name="Solo Instrument",
+            role="comping",
+            program=0,
+            is_drum=False,
+            clef="treble",
+            notes=cleaned,
+        )
+    ]
+
+
 def _transcribe_fast_single_pass(
     source_wav: Path,
     beat_times: List[float],
@@ -769,7 +819,7 @@ def _voice_summary(v: VoiceTrack, idx: int) -> Dict[str, Any]:
 def transcribe_audio_file(
     input_path: Path,
     *,
-    mode: str = "accurate",  # "accurate" | "fast"
+    mode: str = "accurate",  # "accurate" | "fast" | "solo"
     start_sec: float = 0.0,
     duration_sec: float = 0.0,
     title: str = "",
@@ -782,6 +832,7 @@ def transcribe_audio_file(
     2. DSP global musical analysis: BPM, beat grid, meter, key, chord progression, sections (cached)
     3. Accurate mode: 4-stem ONNX separation (htdemucs) + concurrent specialized per-stem transcription
        Fast mode: HPSS + single-pass Basic Pitch ONNX + pitch-register voice splitting
+       Solo mode: Full-bandwidth single-pass Basic Pitch ONNX into 1 unified instrument track (no split)
     4. Write expressive multi-track MIDI (exact timing & velocities) + clean quantized ABC 2.1 (1/16 + triplets)
     """
     t0 = time.time()
@@ -789,7 +840,8 @@ def transcribe_audio_file(
     if not input_path.is_file():
         raise FileNotFoundError(f"Audio file not found: {input_path}")
 
-    norm_mode = "fast" if (mode or "").strip().lower() == "fast" else "accurate"
+    raw_mode = (mode or "").strip().lower()
+    norm_mode = raw_mode if raw_mode in ("fast", "solo") else "accurate"
     cache_key = _compute_file_cache_key(input_path, start_sec, duration_sec)
     cache_dir = TRANSCRIBE_CACHE_DIR / cache_key
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -832,7 +884,9 @@ def transcribe_audio_file(
         beat_times = dsp.get("beat_times", [])
         voices = []
 
-        if norm_mode == "accurate":
+        if norm_mode == "solo":
+            voices = _transcribe_solo_single_instrument(source_wav, on_progress=on_progress)
+        elif norm_mode == "accurate":
             stems_dir = cache_dir / "stems_4"
             stems_map = _separate_4_stems(source_wav, stems_dir, on_progress=on_progress)
             if stems_map is not None:
@@ -860,7 +914,7 @@ def transcribe_audio_file(
             else:
                 used_mode = "fast_fallback"
 
-        if not voices:
+        if not voices and norm_mode != "solo":
             voices = _transcribe_fast_single_pass(source_wav, beat_times, on_progress=on_progress)
 
         tracks_cache_path.write_text(

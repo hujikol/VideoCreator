@@ -1,9 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as stylex from '@stylexjs/stylex';
-import { Card } from '@astryxdesign/core/Card';
-import { Button } from '@astryxdesign/core/Button';
-import { Badge } from '@astryxdesign/core/Badge';
 import {
+  AlertTriangle,
   CalendarClock,
   Pause,
   Play,
@@ -19,14 +16,15 @@ import {
   toLocalDateTimeInput,
   toUTCDateTimeInput,
 } from '../api';
-import { layoutStyles } from '../styles/layout.stylex';
 import {
   ChannelSchedulePanel,
   findScheduleConflicts,
   nextScheduleTimeRange,
   SCHEDULE_TIME_RANGE_OPTIONS,
 } from './ChannelSchedulePanel';
+import { Badge, Button, Card } from './ui';
 import { Spinner } from './ProgressUI';
+import { deriveProjectStage, type ProjectStage } from '../utils/projectStage';
 import type {
   ChannelScheduleOverview,
   ProjectState,
@@ -39,10 +37,12 @@ export const QueueTab = React.memo(function QueueTab({
   projects,
   channelBrand,
   onNotify,
+  onOpenProject,
 }: {
   projects: ProjectState[];
   channelBrand: string;
   onNotify: (msg: string, isErr?: boolean) => void;
+  onOpenProject?: (slug: string) => void;
 }) {
   const [jobs, setJobs] = useState<QueueJob[]>([]);
   const [paused, setPaused] = useState(false);
@@ -89,7 +89,7 @@ export const QueueTab = React.memo(function QueueTab({
       const overview = await api.getYouTubeSchedule(forceRefresh);
       setChannelSchedule(overview);
     } catch {
-      // ignore non-blocking initial schedule sync error
+      // non-blocking
     } finally {
       setScheduleLoading(false);
     }
@@ -99,6 +99,33 @@ export const QueueTab = React.memo(function QueueTab({
     void refreshChannelSchedule(true);
   }, [refreshChannelSchedule]);
 
+  useEffect(() => {
+    void loadQueue();
+    void refreshChannelSchedule(false);
+    const t = window.setInterval(() => void loadQueue(), 5000);
+    return () => window.clearInterval(t);
+  }, [refreshChannelSchedule]);
+
+  const topProjects = useMemo(
+    () => projects.filter((p) => !p.parent_project_slug),
+    [projects],
+  );
+
+  // Stage Pipeline Board summary (Stacks News style)
+  const stageCounts = useMemo(() => {
+    const map: Record<ProjectStage, ProjectState[]> = {
+      drafting: [],
+      mastered: [],
+      rendered: [],
+      scheduled: [],
+      published: [],
+    };
+    for (const p of topProjects) {
+      map[deriveProjectStage(p)].push(p);
+    }
+    return map;
+  }, [topProjects]);
+
   const firstPublishCandidateTimes = useMemo(
     () => (firstPublishAt ? [firstPublishAt] : []),
     [firstPublishAt],
@@ -107,13 +134,6 @@ export const QueueTab = React.memo(function QueueTab({
     () => (firstPublishAt ? findScheduleConflicts(firstPublishAt, channelSchedule) : []),
     [firstPublishAt, channelSchedule],
   );
-
-  useEffect(() => {
-    void loadQueue();
-    void refreshChannelSchedule(false);
-    const t = window.setInterval(() => void loadQueue(), 5000);
-    return () => window.clearInterval(t);
-  }, []);
 
   const toggleProject = (slug: string) => {
     setSelectedSlugs((prev) =>
@@ -140,10 +160,6 @@ export const QueueTab = React.memo(function QueueTab({
           ? new Date(Date.parse(basePub) + idx * staggerMs).toISOString()
           : undefined;
         const savedPub = proj?.publish_config;
-        const savedThumbPreset =
-          proj?.thumbnail_preset_id || savedPub?.thumbnail_preset_id || undefined;
-        const savedSeoPreset = proj?.seo_preset_id || savedPub?.seo_preset_id || undefined;
-        const savedStyleId = proj?.channel_style_id || savedPub?.channel_style_id || undefined;
         return {
           type: 'youtube_publish',
           project_slug: slug,
@@ -163,9 +179,9 @@ export const QueueTab = React.memo(function QueueTab({
             video_language: savedPub?.video_language || 'en',
             paid_promotion: Boolean(savedPub?.paid_promotion),
             comment_moderation: savedPub?.comment_moderation || 'standard',
-            thumbnail_preset_id: savedThumbPreset,
-            seo_preset_id: savedSeoPreset,
-            channel_style_id: savedStyleId,
+            thumbnail_preset_id: proj?.thumbnail_preset_id || savedPub?.thumbnail_preset_id || undefined,
+            seo_preset_id: proj?.seo_preset_id || savedPub?.seo_preset_id || undefined,
+            channel_style_id: proj?.channel_style_id || savedPub?.channel_style_id || undefined,
             save_to_drive: saveToDrive,
           },
         };
@@ -174,11 +190,33 @@ export const QueueTab = React.memo(function QueueTab({
       await api.addQueueBatch(batch);
       setSelectedSlugs([]);
       await loadQueue();
-      onNotify(`Queued ${batch.length} album job(s) with ${staggerHours}h YouTube publish stagger.`);
+      onNotify(`Queued ${batch.length} album job(s) with ${staggerHours}h publish stagger.`);
     } catch (e) {
       onNotify(e instanceof Error ? e.message : String(e), true);
     } finally {
       setBusy(null);
+    }
+  };
+
+  const suggestStart = async (rangeOverride?: ScheduleTimeRange) => {
+    const r = rangeOverride || scheduleTimeRange;
+    try {
+      const res = await api.suggestScheduleUTC({
+        slug: selectedSlugs[0] || undefined,
+        count: 1,
+        time_range: r,
+        start_hour: customStartHour,
+        end_hour: customEndHour,
+      });
+      if (res.schedule) setChannelSchedule(res.schedule);
+      const list = res.suggestions || [];
+      setUtcSuggestions(list);
+      if (list[0]) {
+        setFirstPublishAt(toUTCDateTimeInput(list[0].publish_at));
+        onNotify(`Suggested UTC start: ${list[0].utc_label} (${list[0].reason})`);
+      }
+    } catch (e) {
+      onNotify(e instanceof Error ? e.message : String(e), true);
     }
   };
 
@@ -189,22 +227,190 @@ export const QueueTab = React.memo(function QueueTab({
     return 'neutral';
   };
 
+  const stageCols: { id: ProjectStage; label: string }[] = [
+    { id: 'drafting', label: 'Drafting' },
+    { id: 'mastered', label: 'Mastered' },
+    { id: 'rendered', label: 'Rendered' },
+    { id: 'scheduled', label: 'Scheduled' },
+    { id: 'published', label: 'Published' },
+  ];
+
+  const sortedJobs = useMemo(
+    () =>
+      [...jobs].sort((a, b) =>
+        (a.publish_at || a.run_at || '').localeCompare(b.publish_at || b.run_at || ''),
+      ),
+    [jobs],
+  );
+
   return (
-    <div {...stylex.props(layoutStyles.sectionStack)}>
-      {/* Multi-Album Batch Scheduler */}
-      <Card>
-        <div {...stylex.props(layoutStyles.cardBody)}>
-          <div {...stylex.props(layoutStyles.stepHeader)}>
-            <div {...stylex.props(layoutStyles.stepTitleRow)}>
-              <CalendarClock size={16} />
-              <span>Multi-Album Batch Scheduler & YouTube Release Stagger</span>
+    <div className="flex flex-col gap-4">
+      {/* Stage Pipeline Board (Stacks News style) */}
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+        {stageCols.map((col) => {
+          const list = stageCounts[col.id];
+          return (
+            <div
+              key={col.id}
+              className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface p-3"
+            >
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span>{col.label}</span>
+                <Badge variant={list.length > 0 ? 'info' : 'neutral'} label={String(list.length)} />
+              </div>
+              <div className="flex max-h-28 flex-col gap-1 overflow-y-auto">
+                {list.length === 0 ? (
+                  <span className="text-[11px] text-ink-muted">—</span>
+                ) : (
+                  list.slice(0, 6).map((p) => (
+                    <button
+                      key={p.slug}
+                      type="button"
+                      onClick={() => onOpenProject?.(p.slug)}
+                      className="cursor-pointer truncate rounded border border-border bg-surface-2 px-2 py-1 text-left text-[11px] font-medium text-ink hover:bg-surface-3"
+                    >
+                      {p.name}
+                    </button>
+                  ))
+                )}
+              </div>
             </div>
+          );
+        })}
+      </div>
+
+      {/* Chronological Queue & Time Spine */}
+      <Card className="p-4 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <CalendarClock size={16} />
+            <strong className="text-sm">Schedule Queue &amp; Time Spine</strong>
             <Badge
               variant={paused ? 'warning' : 'success'}
-              label={paused ? 'Scheduler Paused' : 'Scheduler Active (15s poll)'}
+              label={paused ? 'Paused' : 'Active'}
+            />
+            <Badge variant="neutral" label={`${jobs.length} job(s)`} />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              label="Refresh"
+              icon={<RefreshCw size={12} />}
+              onClick={() => {
+                void loadQueue();
+                void refreshChannelSchedule(true);
+              }}
+            />
+            <Button
+              variant={paused ? 'primary' : 'secondary'}
+              size="sm"
+              label={paused ? 'Resume Queue' : 'Pause Queue'}
+              icon={paused ? <Play size={12} /> : <Pause size={12} />}
+              onClick={async () => {
+                try {
+                  const res = await api.pauseQueue(!paused);
+                  setPaused(Boolean(res.paused));
+                } catch (e) {
+                  onNotify(e instanceof Error ? e.message : String(e), true);
+                }
+              }}
             />
           </div>
+        </div>
 
+        {sortedJobs.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-border-strong bg-surface-2 px-4 py-8 text-center text-xs text-ink-muted">
+            Queue is empty. Use the Batch Scheduler below or queue releases directly from Create &amp; Synth / YouTube Draft.
+          </div>
+        ) : (
+          <ol className="relative m-0 flex list-none flex-col gap-2 border-s-2 border-border ps-4">
+            {sortedJobs.map((job) => {
+              const displayTime = job.publish_at || job.run_at;
+              return (
+                <li
+                  key={job.id}
+                  className="relative flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-2/60 p-3 text-xs"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -start-[21px] top-4 h-2.5 w-2.5 rounded-full border-2 border-surface ${
+                      job.status === 'completed'
+                        ? 'bg-ok'
+                        : job.status === 'failed'
+                          ? 'bg-err'
+                          : job.status === 'running'
+                            ? 'bg-info'
+                            : 'bg-border-strong'
+                    }`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong className="truncate text-ink">
+                        {job.album_name || job.project_slug || job.id}
+                      </strong>
+                      <Badge variant={statusVariant(job.status)} label={job.status} />
+                      <Badge variant="neutral" label={job.type || 'youtube_publish'} />
+                      {job.status === 'running' && <Spinner label="Running job" />}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-3 text-[11px] text-ink-muted">
+                      {displayTime && (
+                        <span>
+                          Target: <strong className="text-ink">{displayTime.replace('T', ' ').slice(0, 16)} UTC</strong>{' '}
+                          ({formatLocalFromUTC(displayTime)})
+                        </span>
+                      )}
+                      {job.last_error && <span className="text-err font-semibold">{job.last_error}</span>}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {job.status === 'failed' && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        label="Retry"
+                        icon={<RotateCcw size={11} />}
+                        onClick={async () => {
+                          await api.retryQueueJob(job.id);
+                          await loadQueue();
+                        }}
+                      />
+                    )}
+                    {job.status !== 'running' && job.status !== 'completed' && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        label="Run Now"
+                        icon={<Play size={11} />}
+                        onClick={async () => {
+                          await api.runQueueJob(job.id);
+                          await loadQueue();
+                        }}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Remove job"
+                      onClick={async () => {
+                        await api.removeQueueJob(job.id);
+                        await loadQueue();
+                      }}
+                      className="cursor-pointer rounded p-1.5 text-ink-muted hover:text-err"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </Card>
+
+      {/* Collapsible Multi-Album Batch Scheduler */}
+      <details className="studio-disclosure">
+        <summary>+ Add Multi-Album Batch Schedule &amp; YouTube Stagger</summary>
+        <div className="flex flex-col gap-3">
           <ChannelSchedulePanel
             schedule={channelSchedule}
             loading={scheduleLoading}
@@ -213,446 +419,177 @@ export const QueueTab = React.memo(function QueueTab({
             compact
           />
 
-          <div {...stylex.props(layoutStyles.grid3)}>
-            <label {...stylex.props(layoutStyles.field)}>
-              <span {...stylex.props(layoutStyles.fieldLabel)}>Start Queue Processing At</span>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-[11.5px] font-semibold text-ink-muted">Start Processing At</span>
               <input
                 type="datetime-local"
                 value={startRunAt}
                 onChange={(e) => setStartRunAt(e.target.value)}
               />
             </label>
-            <div {...stylex.props(layoutStyles.field)}>
-              <div {...stylex.props(layoutStyles.rowBetween)}>
-                <label htmlFor="queue-first-publish-utc" {...stylex.props(layoutStyles.fieldLabel)}>
-                  First YouTube Publish At (UTC)
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <label htmlFor="queue-first-utc" className="text-[11.5px] font-semibold text-ink-muted">
+                  First YT Publish (UTC)
                 </label>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                <div className="inline-flex items-center gap-2 text-[11px]">
                   <button
                     type="button"
-                    onClick={async () => {
-                      const res = await api.suggestScheduleUTC({
-                        slug: selectedSlugs[0] || undefined,
-                        count: 1,
-                        time_range: scheduleTimeRange,
-                        start_hour: customStartHour,
-                        end_hour: customEndHour,
-                      });
-                      if (res.schedule) setChannelSchedule(res.schedule);
-                      const list = res.suggestions || [];
-                      setUtcSuggestions(list);
-                      if (list[0]) {
-                        setFirstPublishAt(toUTCDateTimeInput(list[0].publish_at));
-                        onNotify(`Suggested UTC start: ${list[0].utc_label} (${list[0].reason})`);
-                      }
-                    }}
-                    style={{
-                      border: 'none',
-                      background: 'transparent',
-                      color: 'var(--accent)',
-                      cursor: 'pointer',
-                      fontSize: '11.5px',
-                      fontWeight: 600,
-                      padding: 0,
-                    }}
+                    onClick={() => void suggestStart()}
+                    className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-info hover:underline"
                   >
-                    Suggest UTC Time
+                    Suggest
                   </button>
                   <button
                     type="button"
-                    onClick={async () => {
-                      const nextRange = nextScheduleTimeRange(scheduleTimeRange);
-                      setScheduleTimeRange(nextRange);
-                      const res = await api.suggestScheduleUTC({
-                        slug: selectedSlugs[0] || undefined,
-                        count: 1,
-                        time_range: nextRange,
-                      });
-                      if (res.schedule) setChannelSchedule(res.schedule);
-                      const list = res.suggestions || [];
-                      setUtcSuggestions(list);
-                      if (list[0]) {
-                        setFirstPublishAt(toUTCDateTimeInput(list[0].publish_at));
-                        onNotify(`Switched range: ${list[0].range_label || nextRange} (${list[0].utc_label})`);
-                      }
+                    onClick={() => {
+                      const next = nextScheduleTimeRange(scheduleTimeRange);
+                      setScheduleTimeRange(next);
+                      void suggestStart(next);
                     }}
-                    style={{
-                      border: 'none',
-                      background: 'transparent',
-                      color: 'var(--text-muted)',
-                      cursor: 'pointer',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      padding: 0,
-                    }}
+                    className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-ink-muted hover:text-ink"
                   >
-                    Another Range
+                    Next Range
                   </button>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <select
-                  aria-label="Queue Recommendation Time Range"
-                  value={scheduleTimeRange}
-                  onChange={async (e) => {
-                    const nextRange = e.target.value as ScheduleTimeRange;
-                    setScheduleTimeRange(nextRange);
-                    const res = await api.suggestScheduleUTC({
-                      slug: selectedSlugs[0] || undefined,
-                      count: 1,
-                      time_range: nextRange,
-                      start_hour: customStartHour,
-                      end_hour: customEndHour,
-                    });
-                    if (res.schedule) setChannelSchedule(res.schedule);
-                    const list = res.suggestions || [];
-                    setUtcSuggestions(list);
-                    if (list[0]) {
-                      setFirstPublishAt(toUTCDateTimeInput(list[0].publish_at));
-                    }
-                  }}
-                  style={{ flex: '1 1 160px', fontSize: '12px' }}
-                >
-                  {SCHEDULE_TIME_RANGE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                {scheduleTimeRange === 'custom' && (
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px' }}>
-                    <select
-                      aria-label="Queue custom start UTC hour"
-                      value={customStartHour}
-                      onChange={(e) => setCustomStartHour(Number(e.target.value))}
-                      style={{ width: '72px', fontSize: '11px' }}
-                    >
-                      {Array.from({ length: 24 }, (_, h) => (
-                        <option key={h} value={h}>
-                          {String(h).padStart(2, '0')}:00
-                        </option>
-                      ))}
-                    </select>
-                    <span>–</span>
-                    <select
-                      aria-label="Queue custom end UTC hour"
-                      value={customEndHour}
-                      onChange={(e) => setCustomEndHour(Number(e.target.value))}
-                      style={{ width: '72px', fontSize: '11px' }}
-                    >
-                      {Array.from({ length: 24 }, (_, h) => (
-                        <option key={h} value={h}>
-                          {String(h).padStart(2, '0')}:00
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
               <input
-                id="queue-first-publish-utc"
+                id="queue-first-utc"
                 type="datetime-local"
                 value={firstPublishAt}
                 onChange={(e) => setFirstPublishAt(e.target.value)}
               />
-              {firstPublishAt && (
-                <span {...stylex.props(layoutStyles.smallText)}>
-                  Local: {formatLocalFromUTC(firstPublishAt)}
-                </span>
-              )}
               {firstPublishConflicts.length > 0 && (
-                <span style={{ fontSize: '11px', color: 'var(--danger, #ef4444)', fontWeight: 600 }}>
-                  Conflict (&lt;3h):{' '}
-                  {firstPublishConflicts.map((c) => `${c.title} (${c.utc_label})`).join(', ')}
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-err">
+                  <AlertTriangle size={11} /> Collision (&lt;3h) with {firstPublishConflicts[0].title}
                 </span>
-              )}
-              {utcSuggestions.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
-                  {utcSuggestions.map((s) => {
-                    const val = toUTCDateTimeInput(s.publish_at);
-                    const active = firstPublishAt === val;
-                    return (
-                      <button
-                        key={s.publish_at}
-                        type="button"
-                        onClick={() => setFirstPublishAt(val)}
-                        style={{
-                          textAlign: 'left',
-                          padding: '4px 7px',
-                          borderRadius: '5px',
-                          border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                          backgroundColor: active ? 'var(--accent-subtle)' : 'var(--surface-2)',
-                          fontSize: '11px',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <strong>{s.utc_label}</strong>
-                        {s.range_label ? ` · ${s.range_label}` : ''} · Local: {formatLocalFromUTC(s.publish_at)}
-                      </button>
-                    );
-                  })}
-                </div>
               )}
             </div>
-            <label {...stylex.props(layoutStyles.field)}>
-              <span {...stylex.props(layoutStyles.fieldLabel)}>Stagger Hours Between Releases</span>
+            <label className="flex flex-col gap-1">
+              <span className="text-[11.5px] font-semibold text-ink-muted">Time Range</span>
+              <select
+                value={scheduleTimeRange}
+                onChange={(e) => setScheduleTimeRange(e.target.value as ScheduleTimeRange)}
+              >
+                {SCHEDULE_TIME_RANGE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {scheduleTimeRange === 'custom' && (
+            <div className="grid grid-cols-2 gap-2 max-w-xs">
               <input
                 type="number"
                 min={0}
-                max={720}
+                max={23}
+                value={customStartHour}
+                onChange={(e) => setCustomStartHour(Number(e.target.value))}
+                placeholder="Start UTC hr"
+              />
+              <input
+                type="number"
+                min={0}
+                max={23}
+                value={customEndHour}
+                onChange={(e) => setCustomEndHour(Number(e.target.value))}
+                placeholder="End UTC hr"
+              />
+            </div>
+          )}
+
+          {utcSuggestions.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {utcSuggestions.map((s) => (
+                <button
+                  key={s.publish_at}
+                  type="button"
+                  onClick={() => setFirstPublishAt(toUTCDateTimeInput(s.publish_at))}
+                  className="cursor-pointer rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] hover:border-accent"
+                >
+                  {s.utc_label} · {s.reason}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] font-semibold text-ink-muted">Stagger (hours)</span>
+              <input
+                type="number"
+                min={0}
                 value={staggerHours}
                 onChange={(e) => setStaggerHours(Number(e.target.value))}
               />
             </label>
-            <label {...stylex.props(layoutStyles.field)}>
-              <span {...stylex.props(layoutStyles.fieldLabel)}>Target Video Length</span>
-              <select
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] font-semibold text-ink-muted">Album Length (min)</span>
+              <input
+                type="number"
+                min={5}
                 value={targetMinutes}
                 onChange={(e) => setTargetMinutes(Number(e.target.value))}
-              >
-                <option value={0}>Natural 1x Length</option>
-                <option value={60}>60 Minutes</option>
-                <option value={120}>120 Minutes</option>
-              </select>
+              />
             </label>
-            <label {...stylex.props(layoutStyles.field)}>
-              <span {...stylex.props(layoutStyles.fieldLabel)}>Fallback Privacy (if unscheduled)</span>
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] font-semibold text-ink-muted">Privacy (if unscheduled)</span>
               <select
                 value={privacyStatus}
-                onChange={(e) =>
-                  setPrivacyStatus(e.target.value as 'private' | 'unlisted' | 'public')
-                }
+                onChange={(e) => setPrivacyStatus(e.target.value as 'private' | 'unlisted' | 'public')}
               >
                 <option value="private">Private</option>
                 <option value="unlisted">Unlisted</option>
                 <option value="public">Public</option>
               </select>
             </label>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-              <label
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '12.5px',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={saveToDrive}
-                  onChange={(e) => setSaveToDrive(e.target.checked)}
-                />
-                <span>Backup to Google Drive</span>
-              </label>
-            </div>
+            <label className="flex items-end gap-2 pb-2 text-xs">
+              <input
+                type="checkbox"
+                checked={saveToDrive}
+                onChange={(e) => setSaveToDrive(e.target.checked)}
+              />
+              <span>Sync to Drive</span>
+            </label>
           </div>
 
-          {/* Project Checkboxes */}
-          <div {...stylex.props(layoutStyles.mutedBox)}>
-            <div {...stylex.props(layoutStyles.fieldLabel)} style={{ marginBottom: '6px' }}>
-              Select Projects to Batch Schedule ({selectedSlugs.length} selected)
-            </div>
-            <div {...stylex.props(layoutStyles.rowWrap)}>
-              {projects
-                .filter((p) => !p.parent_project_slug)
-                .map((p) => (
-                <label
+          <div className="flex flex-wrap gap-1.5">
+            {topProjects.map((p) => {
+              const sel = selectedSlugs.includes(p.slug);
+              return (
+                <button
                   key={p.slug}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '4px 9px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border)',
-                    backgroundColor: 'var(--surface)',
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                  }}
+                  type="button"
+                  onClick={() => toggleProject(p.slug)}
+                  className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs font-medium ${
+                    sel
+                      ? 'border-accent bg-accent text-accent-fg'
+                      : 'border-border bg-surface text-ink hover:bg-surface-3'
+                  }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={selectedSlugs.includes(p.slug)}
-                    onChange={() => toggleProject(p.slug)}
-                  />
-                  <span>
-                    {p.name} ({p.tracks?.length || 0} tracks)
-                  </span>
-                </label>
-              ))}
-              {projects.length === 0 && (
-                <span {...stylex.props(layoutStyles.smallText)}>No local album projects found.</span>
-              )}
-            </div>
+                  {sel ? '✓ ' : ''}
+                  {p.name}
+                </button>
+              );
+            })}
           </div>
 
-          <div {...stylex.props(layoutStyles.rowBetween)}>
-            <div {...stylex.props(layoutStyles.rowWrap)}>
-              <Button
-                variant="secondary"
-                size="sm"
-                label={paused ? 'Resume Scheduler' : 'Pause Scheduler'}
-                icon={paused ? <Play size={13} /> : <Pause size={13} />}
-                onClick={async () => {
-                  const res = await api.pauseQueue(!paused);
-                  setPaused(res.paused);
-                }}
-              />
-              <Button
-                variant="secondary"
-                size="sm"
-                label="Refresh Queue"
-                icon={<RefreshCw size={13} />}
-                onClick={loadQueue}
-              />
-            </div>
-
+          <div>
             <Button
               variant="primary"
-              label={`Schedule ${selectedSlugs.length} Selected Album(s)`}
+              size="sm"
+              label={`Queue ${selectedSlugs.length} Album(s)`}
               isLoading={busy === 'batch'}
               isDisabled={selectedSlugs.length === 0}
-              onClick={handleBatchSchedule}
+              onClick={() => void handleBatchSchedule()}
             />
           </div>
         </div>
-      </Card>
-
-      {/* Queue Jobs Table */}
-      <Card>
-        <div {...stylex.props(layoutStyles.cardBody)}>
-          <div {...stylex.props(layoutStyles.stepTitleRow)}>
-            <span>Scheduled Jobs ({jobs.length})</span>
-          </div>
-
-          <div {...stylex.props(layoutStyles.tableWrap)}>
-            <table {...stylex.props(layoutStyles.table)}>
-              <thead>
-                <tr>
-                  <th {...stylex.props(layoutStyles.th)}>Album / Project</th>
-                  <th {...stylex.props(layoutStyles.th)}>Type</th>
-                  <th {...stylex.props(layoutStyles.th)}>Status</th>
-                  <th {...stylex.props(layoutStyles.th)}>Progress</th>
-                  <th {...stylex.props(layoutStyles.th)}>Run At</th>
-                  <th {...stylex.props(layoutStyles.th)}>Publish At</th>
-                  <th {...stylex.props(layoutStyles.th)}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jobs.map((job) => (
-                  <tr key={job.id}>
-                    <td {...stylex.props(layoutStyles.td)}>
-                      <div style={{ fontWeight: 600 }}>
-                        {job.album_name || job.project_slug || job.id}
-                      </div>
-                      {(job.last_error || job.message) && (
-                        <div
-                          style={{
-                            fontSize: '11px',
-                            color: job.last_error ? 'var(--err)' : 'var(--text-muted)',
-                          }}
-                        >
-                          {job.last_error || job.message}
-                        </div>
-                      )}
-                    </td>
-                    <td {...stylex.props(layoutStyles.td)}>
-                      <div>{job.type}</div>
-                      {job.thumbnail_mode && (
-                        <div style={{ marginTop: '3px' }}>
-                          <Badge
-                            variant={job.thumbnail_mode === 'shared' ? 'info' : 'neutral'}
-                            label={job.thumbnail_mode === 'shared' ? 'Shared Thumb' : 'Individual Thumb'}
-                          />
-                        </div>
-                      )}
-                    </td>
-                    <td {...stylex.props(layoutStyles.td)}>
-                      <Badge
-                        variant={statusVariant(job.status)}
-                        icon={job.status === 'running' ? <Spinner label={job.id} /> : undefined}
-                        label={job.status}
-                      />
-                    </td>
-                    <td {...stylex.props(layoutStyles.td)} style={{ minWidth: '130px' }}>
-                      <progress
-                        className="step-progress"
-                        value={job.progress || 0}
-                        max={100}
-                        aria-label={`Job ${job.id} progress`}
-                      />
-                    </td>
-                    <td {...stylex.props(layoutStyles.td)}>
-                      {job.run_at ? `${toUTCDateTimeInput(job.run_at).replace('T', ' ')} UTC` : 'Immediate'}
-                    </td>
-                    <td {...stylex.props(layoutStyles.td)}>
-                      {job.publish_at ? (
-                        <div>
-                          <div>{toUTCDateTimeInput(job.publish_at).replace('T', ' ')} UTC</div>
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                            {new Date(job.publish_at).toLocaleString()}
-                          </div>
-                        </div>
-                      ) : (
-                        'Draft'
-                      )}
-                    </td>
-                    <td {...stylex.props(layoutStyles.td)}>
-                      <div {...stylex.props(layoutStyles.rowWrap)}>
-                        {(job.status === 'queued' || job.status === 'failed') && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            label="Run Now"
-                            icon={<Play size={12} />}
-                            onClick={async () => {
-                              await api.runQueueJob(job.id);
-                              await loadQueue();
-                            }}
-                          />
-                        )}
-                        {(job.status === 'failed' || job.status === 'cancelled') && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            label="Retry"
-                            icon={<RotateCcw size={12} />}
-                            onClick={async () => {
-                              await api.retryQueueJob(job.id);
-                              await loadQueue();
-                            }}
-                          />
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          label="Remove"
-                          icon={<Trash2 size={12} />}
-                          onClick={async () => {
-                            await api.removeQueueJob(job.id);
-                            await loadQueue();
-                          }}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {jobs.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      {...stylex.props(layoutStyles.td)}
-                      style={{ textAlign: 'center', color: 'var(--text-muted)' }}
-                    >
-                      Queue is empty. Schedule albums from Step D, Tab 3, or Multi-Album Batch above.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </Card>
+      </details>
     </div>
   );
 });

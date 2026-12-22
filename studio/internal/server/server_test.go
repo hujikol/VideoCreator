@@ -1038,3 +1038,53 @@ func TestCandidateFolderListAndSelectFile(t *testing.T) {
 		t.Fatalf("expected HTTP 400 for path traversal filename, got %d", badRec.Code)
 	}
 }
+
+func TestCreateProjectFolderEndpoint(t *testing.T) {
+	root := t.TempDir()
+	projRoot := filepath.Join(root, "projects")
+	outRoot := filepath.Join(root, "outputs")
+	_ = os.MkdirAll(projRoot, 0o755)
+	_ = os.MkdirAll(outRoot, 0o755)
+
+	cfg := &config.Config{
+		RootDir:          root,
+		ProjectsDir:      projRoot,
+		OutputsDir:       outRoot,
+		CacheDir:         filepath.Join(outRoot, "_cache"),
+		ChannelBrandName: "Silver Spoon Music",
+	}
+	handler := New(pipeline.NewOrchestrator(cfg, logbus.New()))
+
+	// Empty name rejected
+	bad := httptest.NewRequest(http.MethodPost, "/api/projects", bytes.NewBufferString(`{"name":"   "}`))
+	badRec := httptest.NewRecorder()
+	handler.ServeHTTP(badRec, bad)
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for empty name, got %d: %s", badRec.Code, badRec.Body.String())
+	}
+
+	// Valid folder created & visible in GET /api/projects
+	req := httptest.NewRequest(http.MethodPost, "/api/projects", bytes.NewBufferString(`{"name":"Late Night Sketches"}`))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/projects HTTP %d: %s", rec.Code, rec.Body.String())
+	}
+	var created model.ProjectState
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode created project: %v", err)
+	}
+	if created.Slug == "" {
+		t.Fatalf("expected non-empty slug in created project")
+	}
+
+	listReq := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
+	listRec := httptest.NewRecorder()
+	handler.ServeHTTP(listRec, listReq)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("GET /api/projects HTTP %d: %s", listRec.Code, listRec.Body.String())
+	}
+	if !bytes.Contains(listRec.Body.Bytes(), []byte(created.Slug)) {
+		t.Fatalf("created project %q not found in /api/projects", created.Slug)
+	}
+}

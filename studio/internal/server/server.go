@@ -72,6 +72,7 @@ func New(orch *pipeline.Orchestrator) http.Handler {
 
 	// Tab 3: Local YouTube Pipeline, Channel Learning & Regenerate
 	mux.HandleFunc("GET /api/projects", s.handleListProjects)
+	mux.HandleFunc("POST /api/projects", s.handleCreateProject)
 	mux.HandleFunc("POST /api/projects/upload-track", s.handleUploadSingleTrack)
 	mux.HandleFunc("GET /api/projects/{slug}", s.handleGetProject)
 	mux.HandleFunc("POST /api/projects/{slug}/prepare", s.handlePrepare)
@@ -443,6 +444,26 @@ func (s *Server) handleListProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"projects": projs})
+}
+
+func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if strings.TrimSpace(body.Name) == "" {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("name is required"))
+		return
+	}
+	st, err := s.orch.CreateProjectFolder(r.Context(), body.Name)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
 }
 
 func (s *Server) handleGetProject(w http.ResponseWriter, r *http.Request) {

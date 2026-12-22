@@ -1,16 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import stylex from '@stylexjs/unplugin/vite';
+import tailwindcss from '@tailwindcss/vite';
 
-export default defineConfig(({ mode }) => ({
-  plugins: [
-    stylex({
-      useCSSLayers: true,
-      dev: mode === 'development',
-      runtimeInjection: false,
-    }),
-    react(),
-  ],
+export default defineConfig({
+  plugins: [tailwindcss(), react()],
   build: {
     outDir: '../internal/server/static',
     emptyOutDir: true,
@@ -22,4 +15,4 @@ export default defineConfig(({ mode }) => ({
       '/media': 'http://127.0.0.1:8787',
     },
   },
-}));
+});

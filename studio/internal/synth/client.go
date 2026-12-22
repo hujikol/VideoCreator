@@ -94,6 +94,14 @@ type HumanizeConfig struct {
 	VelocityScale  float64 `json:"velocity_scale"`
 	CC11Swells     bool    `json:"cc11_swells"`
 	TimingJitterMS float64 `json:"timing_jitter_ms"`
+	Swing          float64 `json:"swing,omitempty"`
+	FeelOffsetMS   float64 `json:"feel_offset_ms,omitempty"`
+	DriftMS        float64 `json:"drift_ms,omitempty"`
+	AccentStrength float64 `json:"accent_strength,omitempty"`
+	PhraseDynamics bool    `json:"phrase_dynamics,omitempty"`
+	Legato         float64 `json:"legato,omitempty"`
+	SustainPedal   bool    `json:"sustain_pedal,omitempty"`
+	GhostNotes     bool    `json:"ghost_notes,omitempty"`
 }
 
 // NoteEvent represents one tempo-mapped note event in seconds.
@@ -376,6 +384,19 @@ func (c *Client) DSPAnalyze(ctx context.Context, req DSPAnalyzeRequest) (*DSPAna
 		return nil, err
 	}
 	return &out, nil
+}
+
+func (c *Client) ListJobs(ctx context.Context, limit int) ([]JobState, error) {
+	if limit <= 0 {
+		limit = 30
+	}
+	var out struct {
+		Jobs []JobState `json:"jobs"`
+	}
+	if err := c.doJSON(ctx, http.MethodGet, fmt.Sprintf("/api/jobs?limit=%d", limit), nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Jobs, nil
 }
 
 func (c *Client) GetJob(ctx context.Context, jobID string) (*JobState, error) {

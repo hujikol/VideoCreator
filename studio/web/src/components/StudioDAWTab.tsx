@@ -1,8 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as stylex from '@stylexjs/stylex';
-import { Card } from '@astryxdesign/core/Card';
-import { Button } from '@astryxdesign/core/Button';
-import { Badge } from '@astryxdesign/core/Badge';
+import { Badge, Button, Card } from './ui';
 import {
   Download,
   Pause,
@@ -20,7 +17,6 @@ import {
 import { api } from '../api';
 import { DAWAudioEngine } from '../daw/audioEngine';
 import { WaveformCanvas } from '../daw/WaveformCanvas';
-import { layoutStyles } from '../styles/layout.stylex';
 import type {
   DAWClip,
   DAWClipOption,
@@ -105,6 +101,7 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
   // Selection & Inspector
   const [selectedClipId, setSelectedClipId] = useState<string>('');
   const [fxTarget, setFxTarget] = useState<'master' | string>('master');
+  const [showInspector, setShowInspector] = useState(true);
 
   // Native <dialog> Modals
   const bounceDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -521,12 +518,12 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
   if (projects.length === 0) {
     return (
       <Card>
-        <div {...stylex.props(layoutStyles.cardBody)}>
-          <div {...stylex.props(layoutStyles.stepTitleRow)}>
+        <div className="flex flex-col gap-3.5 p-4">
+          <div className="flex items-center gap-2 text-sm font-bold">
             <Sliders size={16} />
             <span>Studio DAW (Local Multi-Track Mixer &amp; Arranger)</span>
           </div>
-          <p {...stylex.props(layoutStyles.smallText)}>
+          <p className="text-xs text-ink-muted">
             No local projects found yet. Generate an album in Create &amp; Generate or upload a track in YouTube Draft first, then open it here to arrange, process FX, extend with Magenta RT2, and bounce.
           </p>
         </div>
@@ -538,11 +535,11 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
     <div className="daw-shell">
       {/* Top Project & Export Bar */}
       <Card>
-        <div {...stylex.props(layoutStyles.cardBody)}>
-          <div {...stylex.props(layoutStyles.rowBetween)}>
-            <div {...stylex.props(layoutStyles.rowWrap)} style={{ flex: 1, minInlineSize: 0 }}>
+        <div className="flex flex-col gap-3.5 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2" style={{ flex: 1, minInlineSize: 0 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: '8px', minInlineSize: '240px' }}>
-                <span {...stylex.props(layoutStyles.fieldLabel)} style={{ whiteSpace: 'nowrap' }}>
+                <span className="text-xs font-semibold text-ink-muted" style={{ whiteSpace: 'nowrap' }}>
                   DAW Project
                 </span>
                 <select
@@ -564,7 +561,7 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
               <Badge variant="neutral" label="Local Web Audio + FFmpeg · 0 Colab credits" />
             </div>
 
-            <div {...stylex.props(layoutStyles.rowWrap)}>
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="secondary"
                 size="sm"
@@ -598,7 +595,7 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
 
       {/* Transport & Timeline Actions */}
       <div className="daw-transport">
-        <div {...stylex.props(layoutStyles.rowWrap)}>
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={playing ? 'secondary' : 'primary'}
             size="sm"
@@ -620,7 +617,7 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
           </div>
         </div>
 
-        <div {...stylex.props(layoutStyles.rowWrap)}>
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             aria-pressed={loopEnabled}
@@ -667,7 +664,7 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
           )}
         </div>
 
-        <div {...stylex.props(layoutStyles.rowWrap)}>
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -683,6 +680,13 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
             icon={<Trash2 size={13} />}
             isDisabled={!selectedClipInfo}
             onClick={handleDeleteSelectedClip}
+          />
+          <Button
+            variant={showInspector ? 'secondary' : 'ghost'}
+            size="sm"
+            label={showInspector ? 'Hide FX & Inspector' : 'Show FX & Inspector'}
+            icon={<Sliders size={13} />}
+            onClick={() => setShowInspector((v) => !v)}
           />
         </div>
 
@@ -987,12 +991,13 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
       )}
 
       {/* Bottom Panels: Clip Inspector + FX Rack + Media Bin */}
-      <div {...stylex.props(layoutStyles.grid2)}>
+      {showInspector && (
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
         {/* FX Rack (Track or Master) */}
         <Card>
-          <div {...stylex.props(layoutStyles.cardBody)}>
-            <div {...stylex.props(layoutStyles.rowBetween)}>
-              <div {...stylex.props(layoutStyles.stepTitleRow)}>
+          <div className="flex flex-col gap-3.5 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold">
                 <Sliders size={15} />
                 <span>
                   FX Rack:{' '}
@@ -1001,7 +1006,7 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                     : activeFXTrack?.name || 'Track'}
                 </span>
               </div>
-              <div {...stylex.props(layoutStyles.rowWrap)}>
+              <div className="flex flex-wrap items-center gap-2">
                 <select
                   aria-label="FX Rack Target"
                   value={fxTarget}
@@ -1025,9 +1030,9 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
             </div>
 
             {activeFX && (
-              <div {...stylex.props(layoutStyles.grid2)}>
-                <label {...stylex.props(layoutStyles.field)}>
-                  <span {...stylex.props(layoutStyles.fieldLabel)}>
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-muted">
                     High-Pass ({Math.round(activeFX.high_pass_hz)} Hz)
                   </span>
                   <input
@@ -1039,8 +1044,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                     onChange={(e) => patchActiveFX({ high_pass_hz: Number(e.target.value) })}
                   />
                 </label>
-                <label {...stylex.props(layoutStyles.field)}>
-                  <span {...stylex.props(layoutStyles.fieldLabel)}>
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-muted">
                     Low-Pass ({Math.round(activeFX.low_pass_hz)} Hz)
                   </span>
                   <input
@@ -1052,8 +1057,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                     onChange={(e) => patchActiveFX({ low_pass_hz: Number(e.target.value) })}
                   />
                 </label>
-                <label {...stylex.props(layoutStyles.field)}>
-                  <span {...stylex.props(layoutStyles.fieldLabel)}>
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-muted">
                     EQ Low ({activeFX.eq_low_db.toFixed(1)} dB)
                   </span>
                   <input
@@ -1065,8 +1070,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                     onChange={(e) => patchActiveFX({ eq_low_db: Number(e.target.value) })}
                   />
                 </label>
-                <label {...stylex.props(layoutStyles.field)}>
-                  <span {...stylex.props(layoutStyles.fieldLabel)}>
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-muted">
                     EQ Mid ({activeFX.eq_mid_db.toFixed(1)} dB)
                   </span>
                   <input
@@ -1078,8 +1083,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                     onChange={(e) => patchActiveFX({ eq_mid_db: Number(e.target.value) })}
                   />
                 </label>
-                <label {...stylex.props(layoutStyles.field)}>
-                  <span {...stylex.props(layoutStyles.fieldLabel)}>
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-muted">
                     EQ High ({activeFX.eq_high_db.toFixed(1)} dB)
                   </span>
                   <input
@@ -1091,8 +1096,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                     onChange={(e) => patchActiveFX({ eq_high_db: Number(e.target.value) })}
                   />
                 </label>
-                <label {...stylex.props(layoutStyles.field)}>
-                  <span {...stylex.props(layoutStyles.fieldLabel)}>
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-muted">
                     Room Reverb ({Math.round(activeFX.reverb_mix * 100)}%)
                   </span>
                   <input
@@ -1104,8 +1109,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                     onChange={(e) => patchActiveFX({ reverb_mix: Number(e.target.value) })}
                   />
                 </label>
-                <label {...stylex.props(layoutStyles.field)}>
-                  <span {...stylex.props(layoutStyles.fieldLabel)}>
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-muted">
                     Compressor Thresh ({activeFX.comp_threshold_db.toFixed(0)} dB)
                   </span>
                   <input
@@ -1117,8 +1122,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                     onChange={(e) => patchActiveFX({ comp_threshold_db: Number(e.target.value) })}
                   />
                 </label>
-                <label {...stylex.props(layoutStyles.field)}>
-                  <span {...stylex.props(layoutStyles.fieldLabel)}>
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-ink-muted">
                     Compressor Ratio ({activeFX.comp_ratio.toFixed(1)}:1)
                   </span>
                   <input
@@ -1137,16 +1142,16 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
 
         {/* Clip Inspector + Media Bin */}
         <Card>
-          <div {...stylex.props(layoutStyles.cardBody)}>
+          <div className="flex flex-col gap-3.5 p-4">
             {selectedClipInfo ? (
               <>
-                <div {...stylex.props(layoutStyles.rowBetween)}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <strong>Clip: {selectedClipInfo.clip.title}</strong>
                   <Badge variant="neutral" label={selectedClipInfo.clip.source_file} />
                 </div>
-                <div {...stylex.props(layoutStyles.grid3)}>
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>Start (s)</span>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">Start (s)</span>
                     <input
                       type="number"
                       min={0}
@@ -1157,8 +1162,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                       }
                     />
                   </label>
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>Offset (s)</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">Offset (s)</span>
                     <input
                       type="number"
                       min={0}
@@ -1169,8 +1174,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                       }
                     />
                   </label>
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>Duration (s)</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">Duration (s)</span>
                     <input
                       type="number"
                       min={0.5}
@@ -1181,8 +1186,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                       }
                     />
                   </label>
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>Fade In (s)</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">Fade In (s)</span>
                     <input
                       type="number"
                       min={0}
@@ -1193,8 +1198,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                       }
                     />
                   </label>
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>Fade Out (s)</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">Fade Out (s)</span>
                     <input
                       type="number"
                       min={0}
@@ -1205,8 +1210,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                       }
                     />
                   </label>
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>Clip Gain (dB)</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">Clip Gain (dB)</span>
                     <input
                       type="number"
                       min={-24}
@@ -1219,13 +1224,13 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
                 </div>
               </>
             ) : (
-              <div {...stylex.props(layoutStyles.smallText)}>
+              <div className="text-xs text-ink-muted">
                 Click any clip on the timeline to adjust fades, trim, gain, or extend it with Magenta RT2.
               </div>
             )}
 
-            <div {...stylex.props(layoutStyles.mutedBox)}>
-              <div {...stylex.props(layoutStyles.rowBetween)} style={{ marginBottom: '6px' }}>
+            <div className="rounded-lg border border-border bg-surface-2 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2" style={{ marginBottom: '6px' }}>
                 <strong style={{ fontSize: '12.5px' }}>Media Bin ({availableClips.length} clip(s))</strong>
                 <label
                   style={{
@@ -1266,18 +1271,19 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
           </div>
         </Card>
       </div>
+      )}
 
       {/* Native Modal Dialog: Bounce & Export to projects/ */}
       <dialog ref={bounceDialogRef} className="studio-dialog" aria-labelledby="bounce-dialog-title">
         <h1 id="bounce-dialog-title" style={{ margin: '0 0 8px', fontSize: '17px' }}>
           Bounce Mix to Local Project
         </h1>
-        <p {...stylex.props(layoutStyles.smallText)} style={{ margin: '0 0 14px' }}>
+        <p className="text-xs text-ink-muted" style={{ margin: '0 0 14px' }}>
           Renders your multi-track timeline, fades, panning, and FX rack via local FFmpeg (48 kHz stereo WAV, 0 Colab credits) directly into <code>projects/</code> so you can publish in the YouTube Draft tab.
         </p>
-        <form onSubmit={handleBounce} {...stylex.props(layoutStyles.sectionStack)}>
-          <label {...stylex.props(layoutStyles.field)} htmlFor="bounce-target-proj">
-            <span {...stylex.props(layoutStyles.fieldLabel)}>Target Project Folder</span>
+        <form onSubmit={handleBounce} className="flex flex-col gap-3.5">
+          <label className="flex flex-col gap-1" htmlFor="bounce-target-proj">
+            <span className="text-xs font-semibold text-ink-muted">Target Project Folder</span>
             <input
               id="bounce-target-proj"
               type="text"
@@ -1287,8 +1293,8 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
               onChange={(e) => setBounceTargetProj(e.target.value)}
             />
           </label>
-          <label {...stylex.props(layoutStyles.field)} htmlFor="bounce-filename">
-            <span {...stylex.props(layoutStyles.fieldLabel)}>Output WAV Filename</span>
+          <label className="flex flex-col gap-1" htmlFor="bounce-filename">
+            <span className="text-xs font-semibold text-ink-muted">Output WAV Filename</span>
             <input
               id="bounce-filename"
               type="text"
@@ -1305,7 +1311,7 @@ export const StudioDAWTab = React.memo(function StudioDAWTab({
             />
             <span>Apply two-pass -14 LUFS YouTube mastering polish</span>
           </label>
-          <div {...stylex.props(layoutStyles.rowBetween)} style={{ marginTop: '8px' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2" style={{ marginTop: '8px' }}>
             <Button
               variant="ghost"
               label="Cancel"

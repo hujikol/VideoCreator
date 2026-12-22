@@ -893,6 +893,8 @@ type RearrangeRequest struct {
 	TimeSignature      string   `json:"time_signature,omitempty"`
 	MasteringPreset    string   `json:"mastering_preset,omitempty"`
 	CustomInstructions string   `json:"custom_instructions,omitempty"`
+	DirectPrompt       string   `json:"direct_prompt,omitempty"`
+	PreserveMelody     bool     `json:"preserve_melody,omitempty"`
 	MinDurationSec     float64  `json:"min_duration_sec,omitempty"`
 }
 
@@ -908,6 +910,7 @@ type GenerateABCRequest struct {
 	TimeSignature     string   `json:"time_signature,omitempty"`
 	MasteringPreset   string   `json:"mastering_preset,omitempty"`
 	MinDurationSec    float64  `json:"min_duration_sec,omitempty"`
+	SkipHarmonicPlan  bool     `json:"skip_harmonic_plan,omitempty"`
 }
 
 // RefineABCRequest configures iteratively modifying or enriching an existing ABC 2.1 score from a user prompt.
@@ -938,31 +941,99 @@ const abcSyntaxRules = `Strict ABC 2.1 & abc2midi Rules (MUST compile with zero 
    K:<Key e.g. Dm, C, F, Am, Bb, G>
 2. CRITICAL: Do NOT put ANY blank lines anywhere after K:. Join [V:...] voice blocks directly on adjacent lines (single newlines only), because blank lines terminate a tune in abc2midi and drop trailing voices.
 3. After K:, start each voice block with [V:<VoiceId>] followed on the next line by %%MIDI program <0..127>.
-   Hero SFZ auto-mapped GM programs:
-   - 0 = Acoustic Grand Piano (SalamanderGrandPiano)
-   - 4 = Electric Piano / Rhodes (jRhodes3d)
-   - 11 = Vibraphone
-   - 26 = Jazz Electric Guitar (Hollowbody)
-   - 32 = Upright Acoustic Bass (Sneakybass, clef=bass)
-   - 40 = Violin, 42 = Cello (clef=bass), 48 = String Ensemble, 73 = Flute
-   - 66 = Tenor Saxophone (Weresax)
-   - Drums (optional): declare V:Drums name="Jazz Drums" clef=perc before K:, and inside [V:Drums] put:
+   NAME EVERY VOICE DESCRIPTIVELY in its V: header (e.g. name="Felt Piano", "Rhodes", "Brush Kit", "Muted Trumpet", "Nylon Guitar", "Cello Section", "Pizzicato Strings", "Upright Bass") — the renderer picks real sampled instruments from these name keywords.
+   ` + installedInstrumentPalette + `
+   Drums: declare V:Drums name="Brush Kit|Jazz Kit|Studio Kit|Lo-Fi Kit|Electronic Kit" clef=perc before K:, and inside [V:Drums] write exactly:
+     K:C clef=perc
      %%MIDI channel 10
-     %%MIDI program 40
+     %%MIDI program 40   (40 for brushes, otherwise 0)
      %%MIDI drummap C 36
      %%MIDI drummap D 38
      %%MIDI drummap E 37
      %%MIDI drummap F 42
      %%MIDI drummap A 46
      %%MIDI drummap G 51
-     Then write drum notes using C (Kick), D (Snare), E (Rimshot), F (Closed Hat), A (Open Hat), G (Ride), e.g. [CG]2 F2 [DG]2 F2.
+     %%MIDI drummap B 49
+     %%MIDI drummap a 44
+     %%MIDI drummap e 50
+     %%MIDI drummap b 45
+     %%MIDI drummap c 20
+     %%MIDI drummap d 21
+     %%MIDI drummap f 22
+     %%MIDI drummap g 23
+   Letters: C kick, D snare/brush slap, E cross-stick, F closed hat, A open hat, G ride, B crash, a pedal hat, e high tom, b low tom; GHOST strokes (rendered very soft): c feathered kick, d ghost snare, f soft hat, g ride tap.
+   Swing groove bar: [Gc]2 [Ga]G [Gc]d [Ga][Gd] |  Fill bar: [Gc]2 [Ga]d (3ddD (3DdD | then B crash on the next downbeat.
 4. Dynamics, Expression & Register Separation (for rich multi-velocity SFZ playback):
    - Use ABC dynamic/crescendo markings across sections & phrase peaks: !pp!, !p!, !mp!, !mf!, !f!, !<(! ... !<)!, !>(! ... !>)!
    - Separate pitch registers cleanly: Bass in low octave (, / ,,), Comping/Chords in middle register (C..c), Lead Melody in upper-mid (G..g), Counter-Melody weaving in during melody rests (call-and-response).
    - Mark musical sections with ABC comments like % --- Intro (Bar 1) ---, % --- Main Theme A (Bar 5) ---, % --- Bridge / Development (Bar 13) ---, % --- Climax (Bar 21) ---, % --- Outro (Bar 29) ---.
 5. Every bar in every voice MUST have exact rhythmic duration matching M: and L: (count eighth notes carefully; fill rests with zN or xN).
 6. Use rich extended ABC chords like [FAce]4 or [D,A,FAce]6, valid ties with -, valid slurs with (...), and end the final bar of every voice cleanly with |].
+   Tempo changes: inline [Q:1/4=NN] at section starts in the FIRST voice only.
 7. Never put markdown fences, explanatory prose outside ABC, or undefined voice IDs.`
+
+const abcCompositionCraft = `HUMAN COMPOSITION CRAFT (what separates a composed score from a generated one — follow all of it):
+A. HARMONY & VOICE LEADING
+- Follow the HARMONIC & FORM CONTRACT when given; otherwise plan a functional chord chart first (ii-V-I, secondary dominants, tritone subs, borrowed iv/bVI/bVII, deceptive cadences, one key-centre shift in the Bridge). Re-harmonize repeated A sections instead of copying them.
+- Voice-lead every change: keep common tones, move other voices by step (max a 3rd). Never repeat the identical voicing in consecutive bars; never move all chord tones in parallel.
+- Idiomatic layering per instrument: Piano/Rhodes = LH shell (root-7 or 3-7) + RH 3-4 note upper structure (9/11/13), rootless A/B voicings around middle C; Guitar = 3-4 note drop-2 voicings above the bass; Strings/Pads = sustained guide tones (3rds & 7ths) with suspensions resolving 4-3 / 9-8; no close-position chords below C, (muddy).
+B. MELODY & PHRASING
+- Build the melody from one 2-bar motif and develop it (sequence, inversion, rhythmic displacement, augmentation); one high-note climax per section.
+- Vary phrase lengths (2, 3, 4, 6 bars); start phrases on pickups/off-beats as often as on beat 1; end phrases with held notes and real rests.
+- Mix rhythmic values in every phrase: dotted rhythms, syncopations tied across beat and barline, triplets (3, grace notes {g}; avoid long runs of equal eighth notes.
+- The counter-melody answers in the lead's rests (call-and-response) and never doubles the lead rhythm.
+C. RHYTHM SECTION
+- Bass: walking or 2-feel lines landing on root/3rd on beat 1, with chromatic or scale approach notes right before each chord change; vary the rhythm every 2-4 bars.
+- Comping: rhythmic anticipated hits (on the "and" of 2 or 4, tied over the barline) with rests; change the comping pattern every section.
+- Drums: time-keeper (ride G or hat F) + backbeat + feathered kick PLUS ghost notes (d, f, g, c) between main strokes. A 1-bar fill at the end of every 4- or 8-bar phrase; crash B on the next downbeat. No two adjacent 4-bar groove blocks may be identical.
+D. FORM, TEMPO & DYNAMICS
+- Each section gets its own texture (who plays, register, density): sparse Intro, theme, lifted Bridge, fullest Climax, thinned Outro.
+- Tempo: inline [Q:1/4=NN] (or [Q:3/8=NN] in 6/8) at section starts in the FIRST voice only — slightly slower Intro, +2-4 BPM in the Climax, slower Outro. The renderer adds smooth ritardandos and phrase breathing automatically.
+- Groove: directly after K: write the comment line % groove: swing=0.62 (0.58-0.66 for jazz/swing/lo-fi/neo-soul/shuffle; 0.50 for straight feels such as bossa, classical, cinematic, post-rock, waltz).
+- Dynamics: mark every section (!pp! .. !f!) and shape phrase peaks with !<(! !<)! / !>(! !>)!.
+- Never use quoted chord symbols ("Gm7") in the music; if you want to track harmony, use % comment lines.`
+
+const abcExampleScore = `REFERENCE EXCERPT (style of writing only — do not copy):
+X:1
+T:Example
+M:4/4
+L:1/8
+Q:1/4=92
+V:Lead name="Tenor Sax" clef=treble
+V:Keys name="Rhodes" clef=treble
+V:Bass name="Upright Bass" clef=bass
+V:Drums name="Brush Kit" clef=perc
+K:F
+% groove: swing=0.62
+[V:Lead]
+%%MIDI program 66
+!mp! z3 A- A2 GF | {B}c3 A- A2 z2 | z G A_B c2 (3_BAG | F6 z2 |]
+[V:Keys]
+%%MIDI program 4
+% | Gm9 | C13 | Fmaj9 | D7#9 |
+z2 [FA_Bd]3 z [EA_Bd]2- | [EA_Bd]2 z2 z [EA_Bd] z [EGAc]- | [EGAc]4 z [EGAc] z [^Fcf]- | [^Fcf]3 z z4 |]
+[V:Bass]
+%%MIDI program 32
+G,,2 B,,2 D,2 _D,2 | C,2 E,2 G,2 E,2 | F,,2 A,,2 C,2 ^C,2 | D,2 ^F,2 A,2 _A,2 |]
+[V:Drums]
+K:C clef=perc
+%%MIDI channel 10
+%%MIDI program 40
+%%MIDI drummap C 36
+%%MIDI drummap D 38
+%%MIDI drummap E 37
+%%MIDI drummap F 42
+%%MIDI drummap A 46
+%%MIDI drummap G 51
+%%MIDI drummap B 49
+%%MIDI drummap a 44
+%%MIDI drummap e 50
+%%MIDI drummap b 45
+%%MIDI drummap c 20
+%%MIDI drummap d 21
+%%MIDI drummap f 22
+%%MIDI drummap g 23
+[Gc]2 [Ga]G [Gc]d [Ga]G | [Gc]2 [Gad]G [Gc]2 [Ga]d | [Gc]2 [Ga]G [Gc]d [Ga][Gd] | [Gc]2 [Ga]d (3ddD (3DdD |]`
 
 func normalizeRichness(r string) string {
 	switch strings.ToLower(strings.TrimSpace(r)) {
@@ -999,7 +1070,7 @@ func arrangementStyleBlueprint(style, richness string) string {
 	case "cinematic chamber orchestra":
 		styleGuide = "STYLE BLUEPRINT (Cinematic Chamber Orchestra): Expressive Flute (prog 73) or Violin (prog 40) singing theme, contrasting Violin/String Ensemble sustained swells (prog 48) with !<(! !<)! crescendos, contrapuntal Cello inner counter-melody (prog 42, clef=bass), and Acoustic Grand Piano arpeggiated harmonic bed (prog 0). Use suspension-resolution harmony and broad film-score dynamic arcs."
 	case "cozy jazz trio":
-		styleGuide = "STYLE BLUEPRINT (Cozy Jazz Trio): Warm Electric Piano / Rhodes (prog 4) or Grand Piano (prog 0) carrying both lyrical melody + rich shell/9th left-hand voicings, singing Upright Bass walking/two-feel (prog 32), and soft brushed Jazz Drums (clef=perc with %%MIDI drummap riding G and feathering C/D)."
+		styleGuide = "STYLE BLUEPRINT (Cozy Jazz Trio): Warm Electric Piano / Rhodes (prog 4) or Grand Piano (prog 0) carrying both lyrical melody + rich shell/9th left-hand voicings, singing Upright Bass walking/two-feel (prog 32), and soft brushed Jazz Drums (clef=perc with %%MIDI drummap riding G with ghost snare d and feathered kick c)."
 	case "midnight noir jazz quartet":
 		styleGuide = "STYLE BLUEPRINT (Midnight Noir Jazz Quartet): Smoky Tenor Sax (prog 66) with wide phrase spaces and chromatic blues/minor-9th inflections, dark Electric Piano minor-major7/min9 voicings (prog 4), moody slow-walking Upright Bass (prog 32), and sparse rimshot/brush ride Jazz Drums."
 	case "neo-soul / r&b keys & horns":
@@ -1082,7 +1153,7 @@ PREVIOUS ABC FAILED abc2midi VALIDATION — FIX THIS ERROR CAREFULLY:
 Error: %s
 Previous ABC:
 %s
-`, prevErr, prevABC)
+`, prevErr, retryABCForPrompt(prevABC))
 	}
 
 	// Estimate bar count so the ABC piece has substantial musical form without exceeding token limits
@@ -1112,6 +1183,30 @@ Previous ABC:
 	}
 	blueprint := arrangementStyleBlueprint(NormalizeArrangementScale(spec.ArrangementScale), richness)
 
+	var plan *HarmonicPlan
+	planSection := ""
+	if strings.TrimSpace(prevErr) == "" {
+		hp, planErr := p.ComposeHarmonicPlan(ctx, HarmonicBrief{
+			Title:          spec.Title,
+			Caption:        spec.Caption,
+			StyleBlueprint: blueprint,
+			Key:            key,
+			Meter:          meter,
+			Mood:           moodHint,
+			Segments:       segDesc.String(),
+			BPM:            bpm,
+			TargetBars:     estBars,
+		})
+		if planErr != nil {
+			if p.bus != nil {
+				p.bus.Warnf("reference", "Harmonic plan skipped (non-fatal): %v", planErr)
+			}
+		} else if hp != nil {
+			plan = hp
+			planSection = "\n" + hp.PromptBlock() + "\nWrite exactly the sections and bars in the contract; begin each section with a % --- <Label> (Bar N) --- comment and an inline [Q:...] in the first voice.\n"
+		}
+	}
+
 	prompt := fmt.Sprintf(`You are a master jazz/ambient composer and ABC 2.1 engraver.
 Compose a complete, expressive, playable multi-voice instrumental ABC 2.1 score for this planned album track:
 - Title: %q
@@ -1124,8 +1219,12 @@ Compose a complete, expressive, playable multi-voice instrumental ABC 2.1 score 
 - Target length: ~%d bars across the musical arc below (write contrasting Intro, Theme, Development/Bridge, Climax, and Outro sections; use repeat signs |: ... :| only when helpful):
 %s
 Recommended mastering_preset: %q
-
+%s
 COMPOSITION & ORCHESTRATION BLUEPRINT:
+%s
+
+%s
+
 %s
 
 %s%s
@@ -1140,14 +1239,24 @@ Return JSON matching abc_track.schema.json with a rich, musical, human-sounding 
 		estBars,
 		segDesc.String(),
 		preset,
+		planSection,
 		blueprint,
+		abcCompositionCraft,
+		abcExampleScore,
 		abcSyntaxRules,
 		retryBlock,
 	)
 
+	if len(prompt) > maxPromptChars {
+		return nil, fmt.Errorf("prompt too long: %d chars", len(prompt))
+	}
+
 	var out ABCCompositionResult
 	if err := p.agyClient.RunJSON(ctx, prompt, "abc_track.schema.json", nil, &out); err != nil {
 		return nil, err
+	}
+	if plan != nil {
+		out.ABC = ensureGrooveDirective(out.ABC, plan.Swing)
 	}
 	if strings.TrimSpace(out.Title) == "" {
 		out.Title = spec.Title
@@ -1316,7 +1425,7 @@ PREVIOUS RE-ARRANGED ABC FAILED abc2midi VALIDATION — FIX THIS ERROR CAREFULLY
 Error: %s
 Previous ABC:
 %s
-`, prevErr, prevABC)
+`, prevErr, retryABCForPrompt(prevABC))
 	}
 
 	sourceForPrompt := summarizeABCForRearrange(req.SourceABC, 5200)
@@ -1338,14 +1447,17 @@ Previous ABC:
 	}
 
 	blueprint := arrangementStyleBlueprint(arrStyle, req.Richness)
+	direct := strings.TrimSpace(req.DirectPrompt)
+	melodyLockBlock := ""
+	if req.PreserveMelody {
+		melodyLockBlock = `
+STRICT MELODY-LOCK RULES (CRITICAL — DO NOT HALLUCINATE A NEW SONG):
+- Keep the source score's lead melody pitch sequence, bar count, phrase rhythm, and core chord progression faithfully intact.
+- Only change backing accompaniment, chord voicing textures, groove, dynamics, and instrumentation.
+- Do NOT invent unrelated melodies, new songs, or arbitrary chord substitutions unless explicitly requested.`
+	}
 
-	prompt := fmt.Sprintf(`You are an acclaimed jazz & ambient music arranger.
-Re-arrange the following original ABC 2.1 song into a BRAND-NEW arrangement with altered mood, instrumentation, harmonic voicings, counterpoint, and groove — while preserving the recognizable core melody/motif and harmonic arc of the original song so it sounds like an inspired re-imagination/cover!
-
-ORIGINAL ABC SCORE (or section-structured melodic/harmonic summary for long full-length songs):
-%s
-
-REQUESTED TRANSFORMATION:
+	transformationBlock := fmt.Sprintf(`REQUESTED TRANSFORMATION:
 - Target Title hint: %q
 - New Mood / Atmosphere: %s
 - New Arrangement Style: %s
@@ -1358,12 +1470,7 @@ ARRANGEMENT & ORCHESTRATION BLUEPRINT:
 
 Musical Re-Arrangement Guidelines:
 - Re-voice chords (e.g. jazz 7th/9th/13th extensions, suspended ambient voicings, or lush chamber counterpoint) to genuinely reflect %q.
-- Add an expressive counter-melody / call-and-response voice during lead rests, vary rhythmic accompaniment patterns across sections (Intro -> Main Theme -> Bridge/Lift -> Climax -> Outro), and sculpt phrase dynamics (!pp!, !p!, !mp!, !mf!, !f!, !<(! !<)!).
-%s
-
-%s%s
-Return JSON strictly matching abc_track.schema.json.`,
-		sourceForPrompt,
+- Add an expressive counter-melody / call-and-response voice during lead rests, vary rhythmic accompaniment patterns across sections (Intro -> Main Theme -> Bridge/Lift -> Climax -> Outro), and sculpt phrase dynamics (!pp!, !p!, !mp!, !mf!, !f!, !<(! !<)!).`,
 		firstNonEmpty(req.Title, "Re-Arranged Session"),
 		mood,
 		arrStyle,
@@ -1373,10 +1480,51 @@ Return JSON strictly matching abc_track.schema.json.`,
 		overrides,
 		blueprint,
 		mood,
+	)
+
+	if direct != "" {
+		transformationBlock = fmt.Sprintf(`REQUESTED DIRECT RE-ARRANGEMENT PROMPT:
+%s
+
+TARGET PARAMETERS:
+- Target Title hint: %q
+- Mastering Preset: %s%s
+- If specific instruments are requested in the prompt above, create dedicated [V:...] voices with matching %%MIDI program numbers for each.`,
+			direct,
+			firstNonEmpty(req.Title, "Re-Arranged Session"),
+			preset,
+			overrides,
+		)
+	}
+
+	prompt := fmt.Sprintf(`You are an acclaimed jazz & ambient music arranger.
+Re-arrange the following original ABC 2.1 song according to the instructions below.
+
+ORIGINAL ABC SCORE (or section-structured melodic/harmonic summary for long full-length songs):
+%s
+
+%s%s
+%s
+
+%s
+
+%s
+
+%s%s
+Return JSON strictly matching abc_track.schema.json.`,
+		sourceForPrompt,
+		transformationBlock,
+		melodyLockBlock,
 		lengthGuideline,
+		abcCompositionCraft,
+		abcExampleScore,
 		abcSyntaxRules,
 		retryBlock,
 	)
+
+	if len(prompt) > maxPromptChars {
+		return nil, fmt.Errorf("prompt too long: %d chars", len(prompt))
+	}
 
 	var out ABCCompositionResult
 	if err := p.agyClient.RunJSON(ctx, prompt, "abc_track.schema.json", nil, &out); err != nil {
@@ -1453,7 +1601,30 @@ PREVIOUS ABC FAILED abc2midi VALIDATION — FIX THIS ERROR CAREFULLY:
 Error: %s
 Previous ABC:
 %s
-`, prevErr, prevABC)
+`, prevErr, retryABCForPrompt(prevABC))
+	}
+
+	var plan *HarmonicPlan
+	planSection := ""
+	if strings.TrimSpace(prevErr) == "" && !req.SkipHarmonicPlan {
+		hp, planErr := p.ComposeHarmonicPlan(ctx, HarmonicBrief{
+			Title:          strings.TrimSpace(req.Title),
+			Prompt:         customPrompt,
+			StyleBlueprint: blueprint,
+			Key:            strings.TrimSpace(req.TargetKey),
+			Meter:          strings.TrimSpace(req.TimeSignature),
+			Instruments:    instList,
+			BPM:            bpm,
+			TargetBars:     estBars,
+		})
+		if planErr != nil {
+			if p.bus != nil {
+				p.bus.Warnf("reference", "Harmonic plan skipped (non-fatal): %v", planErr)
+			}
+		} else if hp != nil {
+			plan = hp
+			planSection = "\n" + hp.PromptBlock() + "\nWrite exactly the sections and bars in the contract; begin each section with a % --- <Label> (Bar N) --- comment and an inline [Q:...] in the first voice.\n"
+		}
 	}
 
 	prompt := fmt.Sprintf(`You are an acclaimed instrumental composer and ABC 2.1 engraver.
@@ -1464,24 +1635,38 @@ USER CUSTOM PROMPT:
 
 COMPOSITION PARAMETERS:
 %s
-
+%s
 ORCHESTRATION & MUSICAL CRAFT BLUEPRINT:
 %s
 - Shape a true song arc with contrasting harmony/texture per section (sparse Intro -> lyrical Main Theme -> harmonically lifted Bridge -> dynamic Climax -> resolving Outro).
 - Use call-and-response counterpoint, extended chords/voicings, and dynamic markings (!pp!, !p!, !mp!, !mf!, !f!, !<(! !<)!).
 
+%s
+
+%s
+
 %s%s
 Return JSON strictly matching abc_track.schema.json with a rich, musical, human-sounding multi-voice ABC 2.1 score.`,
 		customPrompt,
 		strings.Join(constraints, "\n"),
+		planSection,
 		blueprint,
+		abcCompositionCraft,
+		abcExampleScore,
 		abcSyntaxRules,
 		retryBlock,
 	)
 
+	if len(prompt) > maxPromptChars {
+		return nil, fmt.Errorf("prompt too long: %d chars", len(prompt))
+	}
+
 	var out ABCCompositionResult
 	if err := p.agyClient.RunJSON(ctx, prompt, "abc_track.schema.json", nil, &out); err != nil {
 		return nil, err
+	}
+	if plan != nil {
+		out.ABC = ensureGrooveDirective(out.ABC, plan.Swing)
 	}
 	if strings.TrimSpace(out.Title) == "" && strings.TrimSpace(req.Title) != "" {
 		out.Title = strings.TrimSpace(req.Title)
@@ -1518,8 +1703,8 @@ func (p *Planner) RefineABCWithPrompt(
 	blueprint := arrangementStyleBlueprint(arrStyle, richness)
 
 	abcForPrompt := currentABC
-	if len(abcForPrompt) > 14000 {
-		abcForPrompt = summarizeABCForRearrange(currentABC, 12000)
+	if len(abcForPrompt) > 11000 {
+		abcForPrompt = summarizeABCForRearrange(currentABC, 10000)
 	}
 
 	var opts []string
@@ -1558,7 +1743,12 @@ PREVIOUS REFINED ABC FAILED abc2midi VALIDATION — FIX THIS ERROR CAREFULLY:
 Error: %s
 Previous ABC:
 %s
-`, prevErr, prevABC)
+`, prevErr, retryABCForPrompt(prevABC))
+	}
+
+	exampleBlock := ""
+	if len(abcForPrompt) <= 8000 {
+		exampleBlock = "\n\n" + abcExampleScore
 	}
 
 	prompt := fmt.Sprintf(`You are an expert composer, orchestrator, and ABC 2.1 score editor.
@@ -1578,15 +1768,23 @@ CURRENT ABC 2.1 SCORE TO EDIT:
 %s
 
 %s%s
+
+%s%s
 Return the COMPLETE updated multi-voice ABC 2.1 score in JSON strictly matching abc_track.schema.json (never return partial bars or ellipses).`,
 		instruction,
 		strings.Join(opts, "\n"),
 		preserveRule,
 		blueprint,
 		abcForPrompt,
+		abcCompositionCraft,
+		exampleBlock,
 		abcSyntaxRules,
 		retryBlock,
 	)
+
+	if len(prompt) > maxPromptChars {
+		return nil, fmt.Errorf("prompt too long: %d chars", len(prompt))
+	}
 
 	var out ABCCompositionResult
 	if err := p.agyClient.RunJSON(ctx, prompt, "abc_track.schema.json", nil, &out); err != nil {

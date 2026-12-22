@@ -81,6 +81,14 @@ export interface SynthHumanizeConfig {
   velocity_scale: number;
   cc11_swells: boolean;
   timing_jitter_ms: number;
+  swing?: number;
+  feel_offset_ms?: number;
+  drift_ms?: number;
+  accent_strength?: number;
+  phrase_dynamics?: boolean;
+  legato?: number;
+  sustain_pedal?: boolean;
+  ghost_notes?: boolean;
 }
 
 export interface SynthNoteEvent {

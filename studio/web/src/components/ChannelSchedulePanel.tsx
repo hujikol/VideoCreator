@@ -1,10 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import * as stylex from '@stylexjs/stylex';
-import { Badge } from '@astryxdesign/core/Badge';
-import { Button } from '@astryxdesign/core/Button';
 import { AlertTriangle, Calendar, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 import { formatLocalFromUTC, fromUTCDateTimeInput } from '../api';
-import { layoutStyles } from '../styles/layout.stylex';
+import { Badge, Button } from './ui';
 import type { ChannelScheduleOverview, ScheduledSlot, ScheduleTimeRange } from '../types';
 
 export const SCHEDULE_TIME_RANGE_OPTIONS: {
@@ -107,32 +104,24 @@ export const ChannelSchedulePanel = React.memo(function ChannelSchedulePanel({
 
   return (
     <div
-      style={{
-        padding: compact ? '10px 12px' : '12px 14px',
-        borderRadius: '8px',
-        border: '1px solid var(--border)',
-        backgroundColor: 'var(--surface-2)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-      }}
+      className={`flex flex-col gap-2.5 rounded-lg border border-border bg-surface-2 ${
+        compact ? 'p-2.5' : 'p-3.5'
+      }`}
     >
-      <div {...stylex.props(layoutStyles.rowBetween)}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Calendar size={14} />
-          <span style={{ fontWeight: 700, fontSize: '12.5px' }}>
-            Current YouTube Channel Upload Schedule
-          </span>
+          <span className="text-xs font-bold text-ink">YouTube Channel Upload Schedule</span>
           <Badge
             variant={ytUpcomingCount > 0 ? 'info' : 'neutral'}
-            label={`${ytUpcomingCount} scheduled on YouTube`}
+            label={`${ytUpcomingCount} on YouTube`}
           />
           <Badge
             variant={queueUpcomingCount > 0 ? 'warning' : 'neutral'}
-            label={`${queueUpcomingCount} in local queue`}
+            label={`${queueUpcomingCount} queued`}
           />
           {schedule?.synced_at && (
-            <span {...stylex.props(layoutStyles.smallText)}>
+            <span className="text-[11px] text-ink-muted">
               Synced {new Date(schedule.synced_at).toLocaleTimeString()}
             </span>
           )}
@@ -141,7 +130,7 @@ export const ChannelSchedulePanel = React.memo(function ChannelSchedulePanel({
         <Button
           variant="ghost"
           size="sm"
-          label={loading ? 'Refreshing...' : 'Refresh Schedule'}
+          label={loading ? 'Refreshing...' : 'Refresh'}
           icon={<RefreshCw size={12} />}
           isLoading={loading}
           onClick={onRefresh}
@@ -149,30 +138,10 @@ export const ChannelSchedulePanel = React.memo(function ChannelSchedulePanel({
       </div>
 
       {schedule?.youtube_warning && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '8px',
-            flexWrap: 'wrap',
-            padding: '6px 9px',
-            borderRadius: '6px',
-            backgroundColor: 'rgba(245, 158, 11, 0.12)',
-            border: '1px solid rgba(245, 158, 11, 0.35)',
-            fontSize: '11.5px',
-          }}
-        >
-          <span>
-            YouTube channel sync note: {schedule.youtube_warning.slice(0, 140)}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warn/40 bg-warn-bg px-2.5 py-1.5 text-[11.5px]">
+          <span>YouTube sync note: {schedule.youtube_warning.slice(0, 140)}</span>
           {isAuthErr && (
-            <a
-              href="/api/auth/youtube/start"
-              target="_blank"
-              rel="noreferrer"
-              style={{ fontWeight: 600 }}
-            >
+            <a href="/api/auth/youtube/start" target="_blank" rel="noreferrer" className="font-semibold">
               Reconnect YouTube OAuth
             </a>
           )}
@@ -180,52 +149,31 @@ export const ChannelSchedulePanel = React.memo(function ChannelSchedulePanel({
       )}
 
       {conflictsBySlotId.list.length > 0 && (
-        <div {...stylex.props(layoutStyles.errBox)}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600 }}>
-            <AlertTriangle size={14} />
-            <span>
-              Schedule collision (&lt; 3h gap) with{' '}
-              {conflictsBySlotId.list.map((c) => `"${c.title}" (${c.utc_label})`).join(', ')}.
-            </span>
-          </div>
+        <div className="flex items-center gap-1.5 rounded-md border border-err/50 bg-err-bg px-2.5 py-2 text-xs font-semibold text-err">
+          <AlertTriangle size={14} className="shrink-0" />
+          <span>
+            Schedule collision (&lt; 3h gap) with{' '}
+            {conflictsBySlotId.list.map((c) => `"${c.title}" (${c.utc_label})`).join(', ')}.
+          </span>
         </div>
       )}
 
       {upcoming.length === 0 ? (
-        <div {...stylex.props(layoutStyles.smallText)}>
-          No upcoming scheduled YouTube videos or queued releases detected. Pick any recommended slot below.
+        <div className="text-xs text-ink-muted">
+          No upcoming scheduled YouTube videos or queued releases detected. Pick any recommended slot.
         </div>
       ) : (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '5px',
-            maxHeight: compact ? '150px' : '195px',
-            overflowY: 'auto',
-          }}
-        >
+        <div className={`flex flex-col gap-1.5 overflow-y-auto ${compact ? 'max-h-40' : 'max-h-64'}`}>
           {upcoming.map((slot) => {
             const clash = conflictsBySlotId.ids.has(slot.id);
             return (
               <div
                 key={`${slot.source}-${slot.id}-${slot.publish_at}`}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '8px',
-                  flexWrap: 'wrap',
-                  padding: '6px 9px',
-                  borderRadius: '6px',
-                  backgroundColor: 'var(--surface)',
-                  border: clash
-                    ? '1.5px solid var(--danger, #ef4444)'
-                    : '1px solid var(--border)',
-                  fontSize: '12px',
-                }}
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface px-2.5 py-1.5 text-xs ${
+                  clash ? 'border-[1.5px] border-err' : 'border border-border'
+                }`}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: '1 1 220px' }}>
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
                   <Badge
                     variant={slot.source === 'youtube_scheduled' ? 'info' : 'warning'}
                     label={slot.source === 'youtube_scheduled' ? 'YouTube' : `Queue · ${slot.status}`}
@@ -235,31 +183,17 @@ export const ChannelSchedulePanel = React.memo(function ChannelSchedulePanel({
                       href={slot.url}
                       target="_blank"
                       rel="noreferrer"
-                      style={{
-                        fontWeight: 600,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
+                      className="truncate font-semibold"
                     >
                       {slot.title}
                     </a>
                   ) : (
-                    <span
-                      style={{
-                        fontWeight: 600,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {slot.title}
-                    </span>
+                    <span className="truncate font-semibold">{slot.title}</span>
                   )}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                  <strong style={{ fontSize: '11.5px' }}>{slot.utc_label}</strong>
-                  <span {...stylex.props(layoutStyles.smallText)}>
+                <div className="flex shrink-0 items-center gap-2">
+                  <strong className="text-[11.5px] tabular-nums">{slot.utc_label}</strong>
+                  <span className="text-[11px] text-ink-muted">
                     ({formatLocalFromUTC(slot.publish_at)})
                   </span>
                 </div>
@@ -274,60 +208,30 @@ export const ChannelSchedulePanel = React.memo(function ChannelSchedulePanel({
           <button
             type="button"
             onClick={() => setShowRecent((v) => !v)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              border: 'none',
-              background: 'transparent',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-              fontSize: '11.5px',
-              fontWeight: 600,
-              padding: 0,
-            }}
+            className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-[11.5px] font-semibold text-ink-muted hover:text-ink"
           >
             {showRecent ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
             <span>Recent Channel Uploads ({recent.length})</span>
           </button>
 
           {showRecent && (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-                marginTop: '6px',
-                maxHeight: '140px',
-                overflowY: 'auto',
-              }}
-            >
+            <div className="mt-1.5 flex max-h-40 flex-col gap-1 overflow-y-auto">
               {recent.map((slot) => (
                 <div
                   key={`recent-${slot.id}`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                    padding: '4px 8px',
-                    borderRadius: '5px',
-                    backgroundColor: 'var(--surface)',
-                    border: '1px solid var(--border)',
-                    fontSize: '11.5px',
-                  }}
+                  className="flex items-center justify-between gap-2 rounded border border-border bg-surface px-2 py-1 text-[11.5px]"
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <Badge variant="neutral" label={slot.status || 'published'} />
                     {slot.url ? (
-                      <a href={slot.url} target="_blank" rel="noreferrer" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <a href={slot.url} target="_blank" rel="noreferrer" className="truncate">
                         {slot.title}
                       </a>
                     ) : (
-                      <span>{slot.title}</span>
+                      <span className="truncate">{slot.title}</span>
                     )}
                   </div>
-                  <span {...stylex.props(layoutStyles.smallText)}>{slot.utc_label}</span>
+                  <span className="shrink-0 text-[11px] text-ink-muted">{slot.utc_label}</span>
                 </div>
               ))}
             </div>

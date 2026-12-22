@@ -1,8 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import * as stylex from '@stylexjs/stylex';
-import { Card } from '@astryxdesign/core/Card';
-import { Button } from '@astryxdesign/core/Button';
-import { Badge } from '@astryxdesign/core/Badge';
+import { Badge, Button, Card } from './ui';
 import {
   Image as ImageIcon,
   Plus,
@@ -15,7 +12,6 @@ import {
   Youtube,
 } from 'lucide-react';
 import { api, buildStructuredArtPromptTemplate, YT_TAGS_MAX, youtubeTagsCharCount } from '../api';
-import { layoutStyles } from '../styles/layout.stylex';
 import { StepProgress, StepStatusPill } from './ProgressUI';
 import type {
   LearnChannelResult,
@@ -302,25 +298,25 @@ export const PresetsTab = React.memo(function PresetsTab({
   const seedTagsCount = youtubeTagsCharCount(seoSeedTagsCSV);
 
   return (
-    <div {...stylex.props(layoutStyles.sectionStack)}>
+    <div className="flex flex-col gap-3.5">
       {/* Unified YouTube Channel Analyzer -> Auto-creates BOTH Thumbnail & SEO Presets */}
       <Card>
-        <div {...stylex.props(layoutStyles.cardBody)}>
-          <div {...stylex.props(layoutStyles.stepHeader)}>
-            <div {...stylex.props(layoutStyles.stepTitleRow)}>
+        <div className="flex flex-col gap-3.5 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold">
               <Youtube size={16} />
               <span>Auto-Analyze YouTube Channel → Create Thumbnail &amp; SEO Presets</span>
             </div>
             <StepStatusPill status={ops.channel_learn} />
           </div>
 
-          <p {...stylex.props(layoutStyles.smallText)} style={{ margin: 0 }}>
+          <p className="text-xs text-ink-muted" style={{ margin: 0 }}>
             Paste any reference YouTube channel URL. Studio analyzes its top-performing videos &amp; thumbnails via Gemini and automatically creates both a <strong>Thumbnail Creative Direction Preset</strong> (with visual reference thumbnails sent directly to Gemini) and an <strong>SEO &amp; Discovery Skill Prompt</strong> (for higher-CTR titles, descriptions, and Browse/Recommended tags).
           </p>
 
           <StepProgress status={ops.channel_learn} />
 
-          <div {...stylex.props(layoutStyles.rowWrap)}>
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="url"
               value={channelUrl}
@@ -344,13 +340,13 @@ export const PresetsTab = React.memo(function PresetsTab({
           </div>
 
           {lastLearned && (
-            <div {...stylex.props(layoutStyles.okBox)}>
-              <div {...stylex.props(layoutStyles.rowBetween)}>
+            <div className="rounded-lg border border-ok/50 bg-ok-bg px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong>
                   Learned &ldquo;{lastLearned.profile.channel_name}&rdquo; (
                   {lastLearned.profile.top_videos?.length || 0} top videos)
                 </strong>
-                <div {...stylex.props(layoutStyles.rowWrap)}>
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="secondary"
                     size="sm"
@@ -396,8 +392,8 @@ export const PresetsTab = React.memo(function PresetsTab({
       </Card>
 
       {/* Switcher between Thumbnail Presets and SEO Skill Presets */}
-      <div {...stylex.props(layoutStyles.rowBetween)}>
-        <div {...stylex.props(layoutStyles.rowWrap)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={section === 'thumbnail' ? 'primary' : 'secondary'}
             size="sm"
@@ -426,11 +422,11 @@ export const PresetsTab = React.memo(function PresetsTab({
       {/* SECTION 1: THUMBNAIL CREATIVE DIRECTION PRESETS */}
       {section === 'thumbnail' && (
         <Card>
-          <div {...stylex.props(layoutStyles.cardBody)}>
-            <div {...stylex.props(layoutStyles.grid2)}>
+          <div className="flex flex-col gap-3.5 p-4">
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {/* Left List */}
-              <div {...stylex.props(layoutStyles.sectionStack)}>
-                <div {...stylex.props(layoutStyles.fieldLabel)}>Saved Thumbnail Directions</div>
+              <div className="flex flex-col gap-3.5">
+                <div className="text-xs font-semibold text-ink-muted">Saved Thumbnail Directions</div>
                 {thumbnailPresets.map((p) => {
                   const active = p.id === thumbId;
                   return (
@@ -446,7 +442,7 @@ export const PresetsTab = React.memo(function PresetsTab({
                         gap: '7px',
                       }}
                     >
-                      <div {...stylex.props(layoutStyles.rowBetween)}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <button
                           type="button"
                           onClick={() => selectThumb(p)}
@@ -464,7 +460,7 @@ export const PresetsTab = React.memo(function PresetsTab({
                         >
                           {p.label}
                         </button>
-                        <div {...stylex.props(layoutStyles.rowWrap)}>
+                        <div className="flex flex-wrap items-center gap-2">
                           <Badge
                             variant="neutral"
                             label={`${p.reference_images?.length || 0} ref`}
@@ -523,15 +519,15 @@ export const PresetsTab = React.memo(function PresetsTab({
               </div>
 
               {/* Right Editor */}
-              <div {...stylex.props(layoutStyles.mutedBox)}>
-                <div {...stylex.props(layoutStyles.sectionStack)}>
-                  <div {...stylex.props(layoutStyles.rowBetween)}>
+              <div className="rounded-lg border border-border bg-surface-2 p-3">
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong>{thumbId ? 'Edit Creative Direction' : 'Create Creative Direction'}</strong>
                     {thumbChannelUrl && <Badge variant="info" label="Channel-Learned" />}
                   </div>
 
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>Preset Name</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">Preset Name</span>
                     <input
                       type="text"
                       value={thumbLabel}
@@ -540,9 +536,9 @@ export const PresetsTab = React.memo(function PresetsTab({
                     />
                   </label>
 
-                  <div {...stylex.props(layoutStyles.field)}>
-                    <div {...stylex.props(layoutStyles.rowBetween)}>
-                      <label htmlFor="preset-thumb-prompt" {...stylex.props(layoutStyles.fieldLabel)}>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label htmlFor="preset-thumb-prompt" className="text-xs font-semibold text-ink-muted">
                         Dynamic AI Art-Direction Prompt (passed to Gemini + Chrome composer)
                       </label>
                       <button
@@ -595,7 +591,7 @@ export const PresetsTab = React.memo(function PresetsTab({
                     </span>
                   </label>
 
-                  <div {...stylex.props(layoutStyles.rowBetween)}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <Button
                       variant="primary"
                       label={thumbId ? 'Save Thumbnail Preset' : 'Create Thumbnail Preset'}
@@ -631,19 +627,19 @@ export const PresetsTab = React.memo(function PresetsTab({
                     )}
                   </div>
 
-                  <div {...stylex.props(layoutStyles.sectionStack)}>
+                  <div className="flex flex-col gap-3.5">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
                       <ImageIcon size={13} />
                       <span>Visual Reference Images Sent to Gemini ({thumbRefs.length})</span>
                     </div>
                     {thumbRefs.length === 0 ? (
-                      <div {...stylex.props(layoutStyles.smallText)}>
+                      <div className="text-xs text-ink-muted">
                         {thumbId
                           ? 'No reference images attached yet. Upload examples or analyze a channel above.'
                           : 'Save this preset first to attach visual reference images.'}
                       </div>
                     ) : (
-                      <div {...stylex.props(layoutStyles.thumbGrid)}>
+                      <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2.5">
                         {thumbRefs.map((url) => (
                           <div
                             key={url}
@@ -690,11 +686,11 @@ export const PresetsTab = React.memo(function PresetsTab({
       {/* SECTION 2: SEO & DISCOVERY SKILL PROMPT PRESETS */}
       {section === 'seo' && (
         <Card>
-          <div {...stylex.props(layoutStyles.cardBody)}>
-            <div {...stylex.props(layoutStyles.grid2)}>
+          <div className="flex flex-col gap-3.5 p-4">
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {/* Left List */}
-              <div {...stylex.props(layoutStyles.sectionStack)}>
-                <div {...stylex.props(layoutStyles.fieldLabel)}>
+              <div className="flex flex-col gap-3.5">
+                <div className="text-xs font-semibold text-ink-muted">
                   Saved SEO &amp; Recommendation Skill Prompts
                 </div>
                 {seoPresets.map((p) => {
@@ -712,7 +708,7 @@ export const PresetsTab = React.memo(function PresetsTab({
                         gap: '6px',
                       }}
                     >
-                      <div {...stylex.props(layoutStyles.rowBetween)}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <button
                           type="button"
                           onClick={() => selectSeo(p)}
@@ -730,7 +726,7 @@ export const PresetsTab = React.memo(function PresetsTab({
                         >
                           {p.label}
                         </button>
-                        <div {...stylex.props(layoutStyles.rowWrap)}>
+                        <div className="flex flex-wrap items-center gap-2">
                           {p.seed_tags && p.seed_tags.length > 0 && (
                             <Badge variant="neutral" label={`${p.seed_tags.length} seed tags`} />
                           )}
@@ -769,15 +765,15 @@ export const PresetsTab = React.memo(function PresetsTab({
               </div>
 
               {/* Right Editor */}
-              <div {...stylex.props(layoutStyles.mutedBox)}>
-                <div {...stylex.props(layoutStyles.sectionStack)}>
-                  <div {...stylex.props(layoutStyles.rowBetween)}>
+              <div className="rounded-lg border border-border bg-surface-2 p-3">
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong>{seoId ? 'Edit SEO Skill Prompt' : 'Create SEO Skill Prompt'}</strong>
                     {seoChannelUrl && <Badge variant="info" label="Channel-Learned" />}
                   </div>
 
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>Skill Preset Name</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">Skill Preset Name</span>
                     <input
                       type="text"
                       value={seoLabel}
@@ -786,8 +782,8 @@ export const PresetsTab = React.memo(function PresetsTab({
                     />
                   </label>
 
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">
                       Core Copywriting &amp; Discovery Skill Prompt
                     </span>
                     <textarea
@@ -798,8 +794,8 @@ export const PresetsTab = React.memo(function PresetsTab({
                     />
                   </label>
 
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>CTR Title Formulas</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">CTR Title Formulas</span>
                     <textarea
                       rows={2}
                       value={seoTitleFormulas}
@@ -808,8 +804,8 @@ export const PresetsTab = React.memo(function PresetsTab({
                     />
                   </label>
 
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>Description Craft Rules</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">Description Craft Rules</span>
                     <textarea
                       rows={2}
                       value={seoDescRules}
@@ -817,8 +813,8 @@ export const PresetsTab = React.memo(function PresetsTab({
                     />
                   </label>
 
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">
                       Browse &amp; Recommended Tag Strategy
                     </span>
                     <textarea
@@ -828,9 +824,9 @@ export const PresetsTab = React.memo(function PresetsTab({
                     />
                   </label>
 
-                  <div {...stylex.props(layoutStyles.field)}>
-                    <div {...stylex.props(layoutStyles.rowBetween)}>
-                      <span {...stylex.props(layoutStyles.fieldLabel)}>Seed Tags (comma-separated)</span>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-ink-muted">Seed Tags (comma-separated)</span>
                       <Badge
                         variant={
                           seedTagsCount > YT_TAGS_MAX
@@ -851,8 +847,8 @@ export const PresetsTab = React.memo(function PresetsTab({
                     />
                   </div>
 
-                  <label {...stylex.props(layoutStyles.field)}>
-                    <span {...stylex.props(layoutStyles.fieldLabel)}>Default Hashtags (max 3)</span>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-muted">Default Hashtags (max 3)</span>
                     <input
                       type="text"
                       value={seoHashtagsCSV}
